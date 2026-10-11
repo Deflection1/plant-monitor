@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Plant Monitor</title>
+  <rect width="64" height="64" rx="14" fill="#102c2b"/>
+  <path d="M32 52V28" fill="none" stroke="#b9edb4" stroke-width="4" stroke-linecap="round"/>
+  <path d="M32 34C23 27 25 17 32 10c7 7 9 17 0 24Z" fill="#b9edb4"/>
+  <path d="M30 43C17 43 11 35 10 24c12 0 20 7 20 19Z" fill="#77ce9f"/>
+  <path d="M34 43c13 0 19-8 20-19-12 0-20 7-20 19Z" fill="#77ce9f"/>
+</svg>
