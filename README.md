@@ -4,7 +4,7 @@ Web-Dashboard für einen Pflanzenschrank auf einem **Raspberry Pi 4**.
 FastAPI liefert Klima- und Lichtwerte, SQLite speichert die Messhistorie.
 Die Oberfläche verbindet Messwerte, Geräteeinstellungen, Kamera und Zeitraffer.
 
-**Dokumentationsstand: 09.10.2026 · `main`**
+**Dokumentationsstand: 12.10.2026 · `main`**
 
 ## Funktionsstand
 
@@ -25,34 +25,6 @@ Automatik-Einstellungen und Lüftereinstellungen schalten keine Ausgänge.
 „Animation testen“ bleibt eine reine Symbolvorschau.
 
 ## Inhalt
-
-### Manueller Pumpentest
-
-| MOSFET-Anschluss | Raspberry Pi (physische Pinnummer) |
-| --- | --- |
-| Pumpe 1 TRIG/PWM | Pin 11, BCM GPIO17 |
-| Pumpe 2 TRIG/PWM | Pin 13, BCM GPIO27 |
-| Beide Signal-GND, gemeinsam mit 12-V-Minus | Pin 14, GND |
-
-12 V versorgen nur die Lastanschlüsse der MOSFET-Module, niemals einen Pi-GPIO.
-Die Pumpen bleiben bei Software-Initialisierung aus. Unter **Bewässerung**
-startet „Pumpe 5 Sekunden testen“ einen echten Lauf. „Beide Pumpen stoppen“
-schaltet beide Ausgänge ab. Es läuft höchstens eine Pumpe gleichzeitig.
-Ein eigener Hintergrundthread überwacht alle 100 ms die Testzeit.
-Die Tankprüfung ist für manuelle Tests vorläufig deaktiviert; der WLSW1
-bleibt als Statusanzeige aktiv. Mit der Service-Umgebungsvariable
-`PUMP_TEST_REQUIRE_TANK=1` und einem Neustart wird die Tankprüfung wieder
-aktiviert: leerer oder unbekannter Tank blockiert bzw. beendet dann den Test.
-Die GPIO-Verfügbarkeit bestätigt keine angeschlossene Pumpe.
-Ein 10-kΩ-Pulldown zwischen jedem TRIG/PWM und GND hält den Eingang auch
-bei freigegebenem GPIO definiert auf LOW, sofern kein solcher Widerstand
-im Modul vorhanden ist. Für den ersten Test Wasser ansaugen und den
-Ausgangsschlauch in einen Auffangbehälter legen.
-
-`POST /api/irrigation/test` akzeptiert `{"pump_id":1,"seconds":5}`
-(Pumpe 1 oder 2, 1–10 Sekunden). `POST /api/irrigation/stop` stoppt beide.
-Tests werden noch nicht als dosierte Bewässerung in der Historie erfasst.
-Die Automatik bleibt eine Entscheidungsvorschau.
 
 - [Betrieb auf dem Raspberry Pi](#betrieb-auf-dem-raspberry-pi)
 - [Oberfläche](#oberfläche)
@@ -207,6 +179,7 @@ Im klassischen Layout liegen die vollständigen Verläufe auf der Übersicht.
 Die Seitennavigation bietet dafür eine eigene Ansicht und auf kleinen
 Bildschirmen ein aufklappbares Menü. Beide Layouts unterstützen alle Designs.
 Die Gestaltung umfasst auch Symbole, Profilbilder und Diagrammfarben.
+Ein Pflanzen-Favicon ist als SVG und ICO sowie als Apple-Touch-Icon vorhanden.
 OSRS verwendet selbst erstellte Pixel-SVGs ohne externe Spielassets.
 
 Design und Layout lassen sich ohne Neuladen wechseln. Messwerte, Diagramme
@@ -238,38 +211,90 @@ Datenaufzeichnung vollständig.
 
 ### Sensoranschlüsse
 
-Aktiver Umgebungssensor: **DFRobot SEN0501 V2.0**, I²C-Bus **3**, Adresse
-**`0x22`**. Der GP8600 verwendet Bus **1**, Adresse **`0x58`** bei A0/A1/A2 = 0.
-Die Tabelle dokumentiert den bestehenden Anschluss:
+**Pin** bezeichnet hier immer den physischen Anschluss der 40-poligen
+Pi-Stiftleiste. **BCM** ist die GPIO-Nummer, die die Software verwendet.
+Nur stromlos umstecken. 12 V gehören nicht an die Pi-Stiftleiste.
 
-| Gerät | Signal | BCM-GPIO | Physischer Pi-Pin |
-|---|---|---:|---:|
-| SEN0501 | + / 3,3 V | — | 17 |
-| SEN0501 | − / GND | — | 9 |
-| SEN0501 | D/T / SDA | 4 | 7 |
-| SEN0501 | C/R / SCL | 5 | 29 |
-| GP8600 | + / 3,3 V | — | 1 |
-| GP8600 | − / GND | — | 6 |
-| GP8600 | D / SDA | 2 | 3 |
-| GP8600 | C / SCL | 3 | 5 |
+Kabelfarben: **Braun/Weiss am ADS1115 sind vom Aufbau bestätigt**.
+Grün/Blau sind die gezeigten Pumpen-Steuerleitungen. Die Farben der
+SEN0308 sind die Sensorleitungen. Bei SEN0501 und GP8600 sind die unten
+genannten Farben Empfehlungen aus der Anschlussübersicht; selbst verlegte
+Verlängerungen immer nach Anschlussbeschriftung und Zielpin prüfen.
+„Empfohlen“ bedeutet, dass die tatsächliche Farbe noch nicht bestätigt ist.
 
-Den SEN0501-Schalter auf I²C stellen. In `/boot/firmware/config.txt` unter
-`[all]` müssen die beiden Busse aktiviert sein:
+| Gerät | Anschluss | Kabelfarbe | Physischer Pi-Pin | BCM / Funktion |
+|---|---|---|---:|---|
+| SEN0501 | + / VCC | Rot oder Orange | 17 | 3,3 V |
+| SEN0501 | − / GND | Schwarz | 9 | GND |
+| SEN0501 | D/T / SDA | Grün | 7 | GPIO4 |
+| SEN0501 | C/R / SCL | Blau | 29 | GPIO5 |
+| ADS1115 | VCC | Rot | 17, über Verteiler | 3,3 V |
+| ADS1115 | GND | Schwarz | 20 | GND |
+| ADS1115 | SDA | **Braun** | **16** | **GPIO23** |
+| ADS1115 | SCL | **Weiss** | **18** | **GPIO24** |
+| ADS1115 | ALERT | — | — | Nicht angeschlossen |
+| GP8600 | + / VCC | Rot oder Orange | 1 | 3,3 V |
+| GP8600 | − / GND | Schwarz | 6 | GND |
+| GP8600 | D / SDA | Grün | 3 | GPIO2 |
+| GP8600 | C / SCL | Blau | 5 | GPIO3 |
+| WLSW1 | Kontaktleitung 1 | Beliebig, keine Polarität | 15 | GPIO22, interner Pull-up |
+| WLSW1 | Kontaktleitung 2 | Beliebig, keine Polarität | 14, über Masseverteiler | GND |
+| MOSFET Pumpe 1 | TRIG/PWM | Grün | 11 | GPIO17 |
+| MOSFET Pumpe 2 | TRIG/PWM | Blau | 13 | GPIO27 |
+| Beide Pumpen-MOSFETs | Signal-GND | Schwarz | 14, über Masseverteiler | Gemeinsam mit Pumpennetzteil-Minus |
+| NA-FC1, geplant | PWM über passende Signalstufe | Blau empfohlen | **12 reserviert** | **GPIO18, gemeinsame Lüftersteuerung** |
+| NA-FC1, geplant | GND | Schwarz empfohlen | 14, über Masseverteiler | Gemeinsam mit Lüfternetzteil-Minus |
+
+Die Lüfterzeilen sind **eine festgelegte Planung, noch kein aktivierter
+GPIO-Ausgang**. Der NA-FC1-PWM-Eingang wird erst nach Prüfung der
+Signalstufe angeschlossen; siehe [Lüftung](#lüftung). GPIO13 / Pin 33
+ist aktuell keinem Lüfter zugeordnet.
+
+**Gemeinsame Versorgung:** Pin 17 versorgt über einen Verteiler SEN0501,
+ADS1115 und beide SEN0308 mit 3,3 V. Die GND-Pins des Pi sind intern
+verbunden. Mehrere Verbraucher an einem vorgesehenen Verteiler sind
+zulässig; die Signalleitungen bleiben getrennt.
+
+#### Bodenfeuchtesensoren am ADS1115
+
+| SEN0308-Leitung | Topf 1 | Topf 2 |
+|---|---|---|
+| Rot / VCC | Gemeinsame 3,3-V-Verteilung von Pin 17 | Gemeinsame 3,3-V-Verteilung von Pin 17 |
+| Gelb / Analogsignal | ADS1115 **A0** | ADS1115 **A1** |
+| Schwarz / Masse | ADS1115 GND / gemeinsame Masse | ADS1115 GND / gemeinsame Masse |
+| Zweite schwarze Leitung / Schirm | Gemeinsame Masse | Gemeinsame Masse |
+
+Beide GND-Pads des ADS1115 sind intern verbunden. Die vier schwarzen
+Sensorleitungen können gemeinsam aufgelegt werden; eine Masseleitung
+vom ADC zum Pi an Pin 20 reicht. A0/A1 sind ADC-Eingänge und gehen
+nicht direkt an Pi-GPIOs. Die Kamera IMX219 hängt über ihr Flachbandkabel
+am **CSI-Kameraanschluss**, nicht an der GPIO-Stiftleiste.
+
+#### I²C-Busse aktivieren
+
+| Gerät | Bus | Adresse |
+|---|---:|---|
+| SEN0501 V2.0 | 3 | `0x22` |
+| ADS1115 | 4 | `0x48` |
+| GP8600, A0/A1/A2 = 0 | 1 | `0x58` |
+
+Den SEN0501-Schalter auf **I²C** stellen. In
+`/boot/firmware/config.txt` (ältere Systeme: `/boot/config.txt`)
+unter `[all]` die drei Busse aktivieren:
 
 ```ini
 dtparam=i2c_arm=on
 dtoverlay=i2c3,pins_4_5
+dtoverlay=i2c-gpio,bus=4,i2c_gpio_sda=23,i2c_gpio_scl=24
 ```
 
-Nach Änderungen neu starten. Angeschlossene Module prüfen:
+Nach Änderungen neu starten. Erwartete Adressen prüfen:
 
 ```bash
-i2cdetect -y 3
 i2cdetect -y 1
+i2cdetect -y 3
+i2cdetect -y 4 0x48 0x48
 ```
-
-Erwartet werden `22` auf Bus 3 und `58` auf Bus 1. Die Datenleitungen sind
-getrennt, Versorgung und Masse gemeinsam.
 
 ### Klima und VPD
 
@@ -287,7 +312,9 @@ Der erste Vergleich von SEN0501 (25,1 °C / 51,2 % RH) und analogem Gerät
 (ca. 25 °C / 53 % RH) war ein Plausibilitätsvergleich, keine Kalibrierung.
 
 Ein nicht erreichbarer Sensor verhindert den Website-Start nicht.
-Betroffene Liveabfragen liefern HTTP 503; der Messworker protokolliert
+`/api/current` liefert bei SEN0501-Ausfall verfügbare Bodenwerte weiter
+mit HTTP 200, `environment_available: false` und einer Fehlerbeschreibung.
+Fehlende Klima- und Lichtwerte bleiben `null`. Der Messworker protokolliert
 Fehler und speichert keine erfundenen Ersatzwerte.
 
 ### Lux, PPFD und DLI
@@ -317,7 +344,8 @@ Eine prozentuale PPFD-Genauigkeit wurde nicht ermittelt. Das API-Feld
 ### UV und Luftdruck
 
 Die Live-API liefert `pressure_hpa`, `uv_raw`, `uv_mw_cm2`, `uv_saturated`
-und `sensor_model`. UV erscheint auch in Diagnose und Verlauf; Luftdruck
+und `sensor_model`. Die kompakte Übersicht zeigt geschätzte PPFD statt UV als Hauptwert;
+UV bleibt in Diagnose und Verlauf verfügbar. Luftdruck
 wird bisher nur über die API ausgegeben und nicht als Zeitreihe gespeichert.
 
 Die Umrechnung folgt der DFRobot-verlinkten V2-Bibliothek (20 Bit, Gain 6):
@@ -340,6 +368,14 @@ Referenzen: [DFRobot SEN0501](https://wiki.dfrobot.com/sen0501/docs/21745),
 ## Geräte und Steuerung
 
 ### Pflanzenlampe
+
+| GP8600-Ausgang | Lampentreiber Mean Well XLG-150-H-AB |
+|---|---|
+| OUT / 0–10 V | DIM+ / Blau |
+| Ausgangs-GND | DIM− / Weiss |
+
+Diese Leitungen gehören zum Dimmeingang und nicht zur LED-Stromversorgung.
+
 
 Hardware: **120-W-Quantum-Board**, Mean Well **XLG-150-H-AB** und
 **DFRobot GP8600** für die 0–10-V-Dimmung. Die 120 W sind eine Nennangabe,
@@ -416,13 +452,7 @@ zeigt die Bodenfeuchte weiter an und meldet die Umgebungssensor-Störung.
 Eine ausgefallene Luxmessung wird nicht als 0 Lux oder ausgeschaltete Lampe
 interpretiert. Gespeicherte Klimamessungen erfordern weiterhin den SEN0501.
 
-| ADS1115 | Raspberry Pi (physische Pins) |
-|---|---|
-| VCC | 3,3 V von Pin 17 über Verteiler, gemeinsam mit SEN0501 |
-| GND | Pin 20 |
-| SDA | Pin 16 / BCM23 |
-| SCL | Pin 18 / BCM24 |
-| ALERT | Nicht angeschlossen |
+Anschlüsse und Kabelfarben: siehe [Sensoranschlüsse](#sensoranschlüsse).
 
 Je SEN0308: Rot an dieselben 3,3 V, beide schwarzen Masse-/Schirmleitungen
 an gemeinsame Masse, Gelb an A0 bzw. A1. Beide GND-Anschlüsse des Moduls
@@ -491,7 +521,11 @@ curl -sS -X POST http://127.0.0.1:8000/api/soil/config \
 
 Die Nassreferenzen stammen aus der letzten gemeinsamen Messreihe und sind
 vorläufig: Neueinstecken und Andrücken haben im Versuch deutliche
-Änderungen verursacht. Ähnliche Werte zwischen den Sensoren allein belegen
+Änderungen verursacht. Eine spätere Trockenmessung im endgültigen Topf
+lieferte Mittelwerte von ungefähr **17426 / 18312**. Diese ersetzen die
+Software-Standardwerte nicht automatisch; bei Verwendung im Dashboard
+als Trockenreferenzen speichern und die Nassreferenzen separat prüfen.
+Ähnliche Werte zwischen den Sensoren allein belegen
 keine bessere Kalibrierung. Nach endgültigem Einbau erneut prüfen.
 
 Die Referenzen müssen verschieden sein. Angezeigt wird eine relative
@@ -502,7 +536,8 @@ Sensorkalibrierung, kein volumetrischer Wassergehalt.
 Geplanter Wasserkreis: Kanister → T-Verteiler → zwei **PPFL-1-12-V-Pumpen**
 → je ein Netafim NetBow. Versorgung: **Mean Well GST36E12-P1J, 12 V / 3 A**,
 je Pumpe eine Sicherung und ein MOSFET-Modul, Elektronik ausserhalb des Schranks.
-Der Pi liefert die Steuersignale; die endgültige GPIO-Belegung ist noch offen.
+Der Pi schaltet Pumpe 1 an BCM17 / Pin 11 (Grün) und Pumpe 2 an
+BCM27 / Pin 13 (Blau). Beide Pumpen laufen ausschliesslich nacheinander.
 
 Das ausgewählte MOSFET-Modul ist der **Purecrea-Treiber mit AOD4184**,
 Bastelgarage **Artikel 420985**: Steuereingang 3,3–5 V, Lastversorgung
@@ -510,6 +545,20 @@ Bastelgarage **Artikel 420985**: Steuereingang 3,3–5 V, Lastversorgung
 diese Händlerangabe ist keine Bestätigung der zulässigen Dauerlast im Aufbau.
 [Produkt und technische Angaben](https://www.bastelgarage.ch/15a-400w-mosfet-treiber-5-36v-dc).
 Der Freilaufschutz für die Pumpen ist am tatsächlichen Modul noch zu prüfen.
+
+| Lastanschluss | Verbindung / Kabelfarbe |
+|---|---|
+| Netzteil +12 V | Rot → Hauptschalter → je eine Sicherung → MOSFET VIN+ |
+| Netzteil Minus | Schwarz → beide MOSFET VIN− und gemeinsame Signalmasse |
+| MOSFET OUT+ | Rot → jeweilige Pumpe + |
+| MOSFET OUT− | Schwarz → jeweilige Pumpe − |
+
+Pumpen-Minus bleibt an **OUT−**, damit der MOSFET den Strom schalten kann.
+Für die 12-V-/5-W-Pumpen wurde **T1A träge je Pumpe** als Ausgangspunkt
+festgelegt; DC-Spannungsfreigabe und tatsächlichen Anlaufstrom beachten.
+Die Lastleitungen sind 0,75 mm², die Steuerleitungen 0,14 mm².
+Die Pinpositionen der DC-Buchse sind bauteilabhängig; Innen-/Aussenkontakt
+stromlos per Durchgangsmessung zuordnen und Netzteilpolarität prüfen.
 
 Je Topf speicherbar: Automatikfreigabe, Feuchteschwelle, Einzelmenge,
 Tageslimit, Einziehpause, maximale Laufzeit und Pumpenkalibrierung.
@@ -538,10 +587,79 @@ Mengen werden aus tatsächlicher Laufzeit und kalibrierter Fördermenge berechne
 nicht durch einen Durchflusssensor gemessen. Kalibrierläufe zählen nicht als
 Topfbewässerung; Vorschauen und Animationen erzeugen keine Ereignisse.
 
-Der geplante **WLSW1-Schwimmerschalter** liefert einen Schaltzustand,
-keinen Prozentfüllstand. Ohne Live-Treiber bleibt der Tankstatus unbekannt.
-Aktive Abschaltungen sowie eine an reale Läufe gekoppelte Verwaltung von
-Verbrauch und Einziehpause über Neustarts fehlen noch.
+Der **WLSW1-Schwimmerschalter** ist implementiert und am Aufbau getestet.
+Er liefert einen Schaltzustand, keinen Prozentfüllstand. Ein abgetrennter
+Schalter wird als leer/offene Leitung angezeigt. Die Tankprüfung ist für
+manuelle Pumpentests vorläufig deaktiviert; sie kann wieder aktiviert werden.
+Eine an reale Bewässerungen gekoppelte Verwaltung von Verbrauch und
+Einziehpause über Neustarts fehlt noch.
+
+### WLSW1-Schwimmerschalter testen
+
+Der WLSW1 wird zwischen **BCM GPIO22 (physischer Pin 15)** und **GND (Pin 14)** angeschlossen. Der Eingang verwendet einen internen Pull-up. Keine externe Spannung anlegen. Die Software liest nur diesen Eingang; Pumpenausgänge werden dadurch nicht aktiviert.
+
+| Kontakt | Anzeige | Logik |
+|---|---|---|
+| Geschlossen, stabil seit mindestens 300 ms | Wasser vorhanden | GPIO LOW, `tank_ok: true` |
+| Offen / Kabel unterbrochen | Tank leer | GPIO HIGH, `tank_ok: false` |
+| GPIO nicht verfügbar oder Lesung älter als 2 Sekunden | Tankstatus unbekannt | `tank_ok: false` |
+
+Der Schwimmer muss so montiert bzw. umgedreht werden, dass der Kontakt bei ausreichend Wasser geschlossen ist. Ein offener Kontakt kann nicht von einem unterbrochenen Kabel unterschieden werden. Ein erfolgreich lesbarer GPIO bestätigt nicht, dass der Schalter angeschlossen ist. GPIO-Fehler werden nach zehn Sekunden automatisch erneut geprüft.
+
+Abhängigkeiten in der Dienstumgebung installieren und den Dienst neu starten:
+
+```bash
+/home/pi/.virtualenvs/pimoroni/bin/python -m pip install gpiozero lgpio
+sudo systemctl restart plant-monitor
+```
+
+In der Oberfläche unter Bewässerung den Tankzustand beobachten (Aktualisierung ungefähr alle fünf Sekunden). Für einen schnellen Test direkt auf dem Pi:
+
+```bash
+watch -n 1 'curl -s http://127.0.0.1:8000/api/tank/status'
+```
+
+Schwimmer hoch- und herunterbewegen. `tank_state` muss zwischen `ok` und `empty` wechseln; `contact_closed` und `gpio_level` zeigen das rohe Kontaktsignal. Bei `unknown` den Wert `error` prüfen, insbesondere GPIO-Bibliotheken, Zugriffsrechte und eine mögliche anderweitige Belegung von GPIO22.
+
+### Manueller Pumpentest
+
+| MOSFET-Anschluss | Kabelfarbe | Raspberry Pi (physische Pinnummer) |
+|---|---|---|
+| Pumpe 1 TRIG/PWM | Grün | Pin 11 / BCM17 |
+| Pumpe 2 TRIG/PWM | Blau | Pin 13 / BCM27 |
+| Beide Signal-GND, gemeinsam mit 12-V-Minus | Schwarz | Pin 14 / GND |
+
+12 V versorgen nur die Lastanschlüsse der MOSFET-Module, niemals einen Pi-GPIO.
+Die Pumpen bleiben bei Software-Initialisierung aus. Unter **Bewässerung**
+startet „Pumpe 5 Sekunden testen“ einen echten Lauf. „Beide Pumpen stoppen“
+schaltet beide Ausgänge ab. Es läuft höchstens eine Pumpe gleichzeitig.
+Ein eigener Hintergrundthread überwacht alle 100 ms die Testzeit.
+Die Tankprüfung ist für manuelle Tests vorläufig deaktiviert; der WLSW1
+bleibt als Statusanzeige aktiv. Mit der Service-Umgebungsvariable
+`PUMP_TEST_REQUIRE_TANK=1` und einem Neustart wird die Tankprüfung wieder
+aktiviert: leerer oder unbekannter Tank blockiert bzw. beendet dann den Test.
+
+Zum Wiederaktivieren mit `sudo systemctl edit plant-monitor` einen Override
+anlegen:
+
+```ini
+[Service]
+Environment=PUMP_TEST_REQUIRE_TANK=1
+```
+
+Danach `sudo systemctl daemon-reload` und
+`sudo systemctl restart plant-monitor`. Ohne Override gilt aktuell `0`.
+Die GPIO-Verfügbarkeit bestätigt keine angeschlossene Pumpe.
+Ein 10-kΩ-Pulldown zwischen jedem TRIG/PWM und GND hält den Eingang auch
+bei freigegebenem GPIO definiert auf LOW, sofern kein solcher Widerstand
+im Modul vorhanden ist. Ein kurzer 5-Sekunden-Funktionstest ist auch ohne Wasser vorgesehen.
+Für Fördermengenmessungen den Schlauch mit Wasser füllen und den
+Ausgangsschlauch in einen Auffangbehälter legen.
+
+`POST /api/irrigation/test` akzeptiert `{"pump_id":1,"seconds":5}`
+(Pumpe 1 oder 2, 1–10 Sekunden). `POST /api/irrigation/stop` stoppt beide.
+Tests werden noch nicht als dosierte Bewässerung in der Historie erfasst.
+Die Automatik bleibt eine Entscheidungsvorschau.
 
 ### Lüftung
 
@@ -554,10 +672,37 @@ Mindestleistung. Bei einem positiven Sollwert gilt der grössere Wert aus
 Wunsch- und Mindestleistung; AUS oder 0 % ergibt 0 % Sollwert.
 Das ist keine gemessene Drehzahl. AUTO, PWM-Ausgabe und Drehzahlerfassung fehlen.
 
-BCM GPIO18 / Pin 12 und GPIO13 / Pin 33 sind Kandidaten für getrennte
-PWM-Kanäle bei ungefähr 25 kHz, **keine bestätigte Anschlussbelegung**.
-Signalschnittstelle, Pinbelegung und Verhalten bei stromlosem Pi müssen
-vor der Umsetzung geprüft werden. Die 12-V-Versorgung bleibt extern.
+Für den gemeinsamen PWM-Eingang des NA-FC1 ist **BCM GPIO18 / Pin 12**
+reserviert. Beide Lüfter folgen demselben Signal; getrennte Sollwerte in
+der Website bewirken derzeit keine getrennte Hardwaresteuerung.
+Die PWM-Ausgabe ist **noch nicht implementiert**.
+
+| NA-FC1-Eingang / 4-poliger Lüfteranschluss | Verbindung | Übliche Farbe |
+|---|---|---|
+| Kontakt 1 / GND | Externes Lüfternetzteil-Minus und Pi-GND über Pin 14 | Schwarz |
+| Kontakt 2 / Versorgung | Externe +12 V; nicht aus dem Pi | Gelb |
+| Kontakt 3 / RPM | Noch nicht angeschlossen | Grün |
+| Kontakt 4 / PWM | Geplant: GPIO18 / Pin 12 über geprüfte Signalstufe | Blau |
+
+Bei vollständig schwarzen Kabeln nach Kontaktposition zuordnen.
+Die Farbzuordnung ist die übliche Belegung, keine Bestätigung der
+Farben jeder Verlängerung. Die Lüfter hängen am **Ausgang** des NA-FC1
+über den Verteiler; das Pi-Signal gehört an dessen **Eingang**.
+
+Ziel sind ungefähr **25 kHz**. Die PWM-Schnittstelle kann auf 3,3/5 V
+hochgezogen sein. Deshalb ist GPIO18 noch nicht für einen direkten
+Anschluss freigegeben: Signalpegel, geeignete Signalstufe und Verhalten
+bei stromlosem Pi vor der Umsetzung prüfen. Eine konkrete Signalstufe
+ist noch nicht ausgewählt. Die Pumpen-MOSFET-Module sind dafür nicht
+als PWM-Signaladapter vorgesehen.
+
+Für volle Regelspanne des externen Signals den NA-FC1-Drehknopf ganz
+aufdrehen. „No stop“ kann das Stillstehen verhindern; 0 % PWM bedeutet
+deshalb nicht in jeder Konfiguration einen stehenden Lüfter.
+
+Herstellerunterlagen:
+[NA-FC1-Anleitung](https://cdn.noctua.at/media/noctua_na_fc1_manual_en.pdf),
+[Noctua PWM-Spezifikation](https://cdn.noctua.at/media/Noctua_PWM_specifications_white_paper.pdf).
 
 ### Kamera
 
@@ -613,6 +758,7 @@ PPFD und DLI werden aus Lux berechnet und nicht als eigene Messspalten gespeiche
 | Lampe | `GET/POST /api/light/config`, `GET /api/light/status` |
 | Bodenfeuchte | `GET/POST /api/soil/config`, `GET /api/soil/status` |
 | Bewässerung | `GET/POST /api/irrigation/config`, `GET /api/irrigation/status`, `GET /api/irrigation/history` |
+| Manueller Pumpentest | `POST /api/irrigation/test`, `POST /api/irrigation/stop` |
 | Entscheidungsvorschau | `POST /api/irrigation/preview` |
 | Lüfter | `GET/POST /api/fans/config`, `GET /api/fans/status` |
 | Kamera | `GET /api/camera/status`, `GET /api/camera/stream`, `GET /api/camera/image`, `POST /api/camera/capture` |
@@ -642,7 +788,10 @@ curl http://127.0.0.1:8000/api/irrigation/status
 | `configuration.py` | Validierung und atomare Konfigurationsspeicherung |
 | `lamp_profiles.py` | Getrennte Lampenprofile |
 | `gp8600.py`, `lamp_control.py`, `lamp_dac_test.py` | DAC-Treiber, Lampencontroller und Ausgangstest |
-| `irrigation.py`, `fan_control.py` | Einstellungen und Vorschau ohne Pumpen-/Lüfterausgabe |
+| `irrigation.py`, `fan_control.py` | Einstellungen und Entscheidungsvorschau; keine Automatik-Ausgabe |
+| `pump_control.py` | Getrennte GPIO-Ausgänge, begrenzte manuelle Tests, gegenseitige Sperre und optionaler Tankcheck |
+| `tank_switch.py` | WLSW1-Eingang, Entprellung und Tankdiagnose |
+| `soil_sensor.py` | ADS1115-Auslesung, Messwertcache und CLI-Test |
 | `templates/index.html` | Dashboard |
 | `static/theme.js`, `static/layout-choice.js` | Unabhängiger Design-/Layoutwechsel |
 | `static/dashboard-layout.css`, `static/dashboard.js` | Seitenaufbau und Übersicht |
@@ -668,8 +817,6 @@ for file in static/*.js; do
 done
 ```
 
-Bei der Prüfung vom **05.10.2026** bestanden **53 Python-Tests**, alle
-**fünf JavaScript-Testprogramme** und die Syntaxprüfungen.
 Die Tests decken unter anderem Sensorumrechnung, Datenbankmigration,
 Konfiguration, Bewässerungsentscheidungen, GP8600-Registerbefehle,
 Lampenzeitpläne, Start/Stop, Fehlerbehandlung und UI-Wechsel ab.
@@ -678,7 +825,7 @@ Pumpen-/Lüftertests und eine visuelle Browserprüfung werden dadurch nicht erse
 
 ## Geplante Erweiterungen
 
-- Beide SEN0308 am Aufbau prüfen und je Topf kalibrieren.
+- Provisorische SEN0308-Kalibrierung nach endgültigem Einbau prüfen.
 - Bewässerungsautomatik und Mengenprotokollierung an den Pumpentreiber anbinden.
 - Geführte Pumpenkalibrierung: Schlauch befüllen, 60 Sekunden laufen lassen,
   aufgefangene ml eingeben; bisher noch nicht implementiert.
@@ -687,7 +834,7 @@ Pumpen-/Lüftertests und eine visuelle Browserprüfung werden dadurch nicht erse
   Einziehpause und Protokollierung realer Läufe umsetzen.
 - Überlaufsensor in der Auffangwanne zur Abschaltung beider Pumpen ergänzen;
   Sensorwahl und Umsetzung sind noch offen.
-- Lüfterschnittstelle prüfen und getrennte PWM-Kanäle mit Drehzahlerfassung umsetzen.
+- Gemeinsame Lüfter-PWM an GPIO18 über den NA-FC1 umsetzen; Signalstufe prüfen und Drehzahlerfassung ergänzen.
 - E-Ink-Modell und Statusanzeige auswählen.
 
 Weitere Ideen: Zielbereiche, Warnungen, Benachrichtigungen, zusätzliche
@@ -697,7 +844,8 @@ Licht-/UV-Auswertungen, CSV-Export und automatische Backups.
 
 Aktiver Bestand: Raspberry Pi 4, SEN0501 V2.0, GP8600, IMX219,
 120-W-Quantum-Board mit XLG-150-H-AB sowie zwei Noctua-Lüfter mit NA-FC1
-und separatem 12-V-Lüfternetzteil.
+und separatem 12-V-Lüfternetzteil, ADS1115 mit zwei SEN0308,
+WLSW1 sowie Bewässerungsbox mit zwei Pumpen und MOSFET-Treibern.
 
 Die folgende Bestellliste dokumentiert die Materialplanung. Das Bestelldatum
 belegt weder Lieferung noch Inbetriebnahme.
@@ -765,34 +913,3 @@ Verbindungsklemmen und weiteres Montagematerial werden bei Bedarf lokal beschaff
 ## Lizenz
 
 Noch nicht festgelegt. Eine Lizenzdatei wurde bisher nicht ergänzt.
-
-
-
-
-### WLSW1-Schwimmerschalter testen
-
-Der WLSW1 wird zwischen **BCM GPIO22 (physischer Pin 15)** und **GND (Pin 14)** angeschlossen. Der Eingang verwendet einen internen Pull-up. Keine externe Spannung anlegen. Die Software liest nur diesen Eingang; Pumpenausgänge werden dadurch nicht aktiviert.
-
-| Kontakt | Anzeige | Logik |
-|---|---|---|
-| Geschlossen, stabil seit mindestens 300 ms | Wasser vorhanden | GPIO LOW, `tank_ok: true` |
-| Offen / Kabel unterbrochen | Tank leer | GPIO HIGH, `tank_ok: false` |
-| GPIO nicht verfügbar oder Lesung älter als 2 Sekunden | Tankstatus unbekannt | `tank_ok: false` |
-
-Der Schwimmer muss so montiert bzw. umgedreht werden, dass der Kontakt bei ausreichend Wasser geschlossen ist. Ein offener Kontakt kann nicht von einem unterbrochenen Kabel unterschieden werden. Ein erfolgreich lesbarer GPIO bestätigt nicht, dass der Schalter angeschlossen ist. GPIO-Fehler werden nach zehn Sekunden automatisch erneut geprüft.
-
-Abhängigkeiten in der Dienstumgebung installieren und den Dienst neu starten:
-
-```bash
-/home/pi/.virtualenvs/pimoroni/bin/python -m pip install gpiozero lgpio
-sudo systemctl restart plant-monitor
-```
-
-In der Oberfläche unter Bewässerung den Tankzustand beobachten (Aktualisierung ungefähr alle fünf Sekunden). Für einen schnellen Test direkt auf dem Pi:
-
-```bash
-watch -n 1 'curl -s http://127.0.0.1:8000/api/tank/status'
-```
-
-Schwimmer hoch- und herunterbewegen. `tank_state` muss zwischen `ok` und `empty` wechseln; `contact_closed` und `gpio_level` zeigen das rohe Kontaktsignal. Bei `unknown` den Wert `error` prüfen, insbesondere GPIO-Bibliotheken, Zugriffsrechte und eine mögliche anderweitige Belegung von GPIO22.
-
