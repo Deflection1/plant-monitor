@@ -14,14 +14,15 @@ Die Oberfläche verbindet Messwerte, Geräteeinstellungen, Kamera und Zeitraffer
 | Klima und Licht | Livewerte, Luft-VPD, Messverläufe, geschätzte PPFD/DLI und Licht-Tagesstatistik | Zielbereiche und Warnungen |
 | Pflanzenlampe | GP8600-Ausgabe 0–10 V, manuelle Dimmung, getrennte Profile und Zeitpläne | Prüfung am realen Aufbau nach Änderungen |
 | Bodenfeuchte | ADS1115 A0/A1 auf Bus 4, Rohwerte, Spannung, getrennte Kalibrierung und relative Prozentberechnung | Prüfung und Kalibrierung beider SEN0308 am Aufbau |
-| Bewässerung | Einstellungen, Dosierberechnung, Entscheidungsvorschau, WLSW1-Tank-Eingang und manuelle Pumpentests | Ausführende Automatik |
+| Bewässerung | Bodenfeuchte-Automatik, Einzelgaben, Einziehpause, Tageslimit, Verlauf und manuelle Pumpentests | Tankprüfung in der Automatik, Überlaufsensor |
 | Lüftung | Getrennte Einstellungen und Sollwerte für Zu- und Abluft | Pi-PWM, Drehzahlerfassung und Automatik |
 | Kamera | IMX219-Livestream, Fotos, Galerie und Zeitraffer | — |
 | Oberfläche | Fünf Designs und zwei unabhängig wählbare Layouts | — |
 
 **Die aktivierte Lampensteuerung kann reale Hardware ansteuern.**
 Pumpen können über die ausdrücklich beschrifteten Testknöpfe real laufen.
-Automatik-Einstellungen und Lüftereinstellungen schalten keine Ausgänge.
+Die Bewässerungsautomatik kann nach ausdrücklichem Start reale Pumpen schalten.
+Lüftereinstellungen schalten weiterhin keine Ausgänge.
 „Animation testen“ bleibt eine reine Symbolvorschau.
 
 ## Inhalt
@@ -588,10 +589,63 @@ ist damit aktuell nicht konfigurierbar.
 Die Entscheidungsvorschau prüft Tankstatus, Sensoralter (höchstens 120 Sekunden),
 Feuchteschwelle, Pause, Tageslimit und Laufzeit. Sie liefert
 `simulation: true` und `output_available: false` und startet keine Pumpe.
-**Die ausführende Bewässerungsautomatik fehlt noch.**
+#### Bodenfeuchte-Automatik einrichten
+
+1. Substrat gleichmässig anfeuchten, abtropfen lassen und die Nassreferenzen
+   beider Sensoren in ihrer endgültigen Position prüfen.
+2. Unter **Bewässerung → Bewässerung einrichten** je Topf Schwelle, Einzelgabe,
+   Einziehpause, Tageslimit und maximale Laufzeit ausfüllen. Die Kalibrierung
+   ist mit 50 ml / 30 Sekunden je Pumpe vorbelegt.
+3. „Automatik für diesen Topf freigeben“ auswählen und speichern.
+4. Danach ausdrücklich **„Automatik starten“** drücken.
+
+Beim ersten Update ist die gemeinsame Automatik **pausiert**, auch wenn früher
+eine Topffreigabe vorgemerkt wurde. Schwelle, Menge und Tageslimit bleiben
+ohne pauschale Pflanzenvorgaben; es startet nichts mit unvollständigen Werten.
+Änderungen an Bewässerungseinstellungen oder Bodenkalibrierung sowie manuelle
+Pumpentests pausieren die Automatik. „Beide Pumpen stoppen“ stoppt und pausiert
+sie ebenfalls. Nach Prüfung bei Bedarf erneut starten.
+
+Die Software liest den ADS1115 unabhängig vom Umgebungssensor ungefähr alle
+fünf Sekunden. Erst **drei aufeinanderfolgende gültige Messungen unter der
+Schwelle** lösen eine Gabe aus. Beide Pumpen laufen nacheinander; nach
+jedem Vorgang gilt die gespeicherte Einziehpause. Neue automatische
+Pumpenläufe sind auf die konfigurierte Laufzeitgrenze, absolut 600 Sekunden,
+begrenzt. Ein eigener Pumpen-Watchdog stoppt bei Zeitablauf oder wenn über
+15 Sekunden kein gültiger Automatik-Datenstand mehr vorliegt.
+Ein ungültiger Bodenwert beendet den jeweiligen laufenden Vorgang.
+
+**Die Automatik arbeitet auf ausdrücklichen Wunsch ohne Tankprüfung.**
+Der WLSW1 bleibt eine Anzeige. Die Variable `PUMP_TEST_REQUIRE_TANK` betrifft
+nur die manuellen Tests, nicht die Automatik. Ein leerer Tank wird durch die
+Bodenfeuchtesensoren nicht zuverlässig erkannt.
+
+Nach jeder Einziehpause wird die Feuchte mit dem Wert vor der Gabe verglichen.
+Steigt sie nach **drei aufeinanderfolgenden Gaben jeweils um weniger als
+2 Prozentpunkte**, wird der betreffende Topf gesperrt. Das ist eine
+Reaktionskontrolle, keine Diagnose „Tank leer“: Auch Sensorposition oder
+Wasserverteilung können die Ursache sein. Zum Zurücksetzen zuerst pausieren,
+Aufbau prüfen und „Sperre Topf … zurücksetzen“ drücken. Tagesbudget und
+Einziehpause werden dadurch nicht gelöscht.
+
+Pause, Tagesbudget und Reaktionsprüfung liegen atomar in
+`data/irrigation_runtime.json`. Vor jedem Start wird die volle Einzelgabe
+im Tagesbudget reserviert. Bei einem Abbruch bleibt diese Reservierung
+vorsichtshalber erhalten. Ein über Mitternacht laufender Vorgang belastet
+beide betroffenen Kalendertage vollständig; Zeitzone ist Europe/Zurich.
+Ein Neustart setzt den Verbrauch und die Einziehpause nicht zurück.
+Wurde ein laufender Vorgang nicht sauber abgeschlossen, pausiert die
+Automatik nach dem Neustart und sperrt den betroffenen Topf zur Prüfung.
+Bei beschädigter Zustandsdatei oder Speicherfehlern bleibt die Ausgabe
+gesperrt. Die Zustandsdatei nicht löschen, um eine Sperre zu umgehen.
+Eine zuvor gestartete, fehlerfreie Automatik kann nach einem geordneten
+Neustart und erneuter Messbestätigung weiterarbeiten.
 
 Die Historie zeigt Tagesmengen und einen 7-Tage-Verlauf in `Europe/Zurich`.
-`record_watering_event` muss nach realen Pumpenläufen angebunden werden.
+Abgeschlossene und kontrolliert unterbrochene automatische Läufe werden
+über `record_watering_event` protokolliert. Bei abruptem Strom-/Prozessausfall
+ist die tatsächliche Laufzeit nicht rekonstruierbar; die volle reservierte
+Gabe bleibt dann im Sicherheitsbudget, ohne eine Ist-Menge zu erfinden.
 Mengen werden aus tatsächlicher Laufzeit und kalibrierter Fördermenge berechnet,
 nicht durch einen Durchflusssensor gemessen. Kalibrierläufe zählen nicht als
 Topfbewässerung; Vorschauen und Animationen erzeugen keine Ereignisse.
@@ -600,8 +654,7 @@ Der **WLSW1-Schwimmerschalter** ist implementiert und am Aufbau getestet.
 Er liefert einen Schaltzustand, keinen Prozentfüllstand. Ein abgetrennter
 Schalter wird als leer/offene Leitung angezeigt. Die Tankprüfung ist für
 manuelle Pumpentests vorläufig deaktiviert; sie kann wieder aktiviert werden.
-Eine an reale Bewässerungen gekoppelte Verwaltung von Verbrauch und
-Einziehpause über Neustarts fehlt noch.
+Verbrauchsbudget und Einziehpausen werden für die Automatik über Neustarts erhalten.
 
 ### WLSW1-Schwimmerschalter testen
 
@@ -670,7 +723,7 @@ Pumpenkalibrierung eintragen. Entlüften und Befüllen zählen nicht zur Messung
 `POST /api/irrigation/test` akzeptiert `{"pump_id":1,"seconds":30}`
 (Pumpe 1 oder 2, 1–30 Sekunden; Standard 30 Sekunden). `POST /api/irrigation/stop` stoppt beide.
 Tests werden noch nicht als dosierte Bewässerung in der Historie erfasst.
-Die Automatik bleibt eine Entscheidungsvorschau.
+Die separate Entscheidungsvorschau bleibt ohne Hardwareausgabe.
 
 ### Lüftung
 
@@ -741,6 +794,7 @@ Die Originalfotos bleiben unverändert. Beim Anklicken wird das Original in eine
 | `data/soil_moisture.json` | Topfnamen und Sensorkalibrierung |
 | `data/lamp_control.json` | Globale Freigabe, Lichtprofile und Zeitpläne |
 | `data/irrigation.json` | Tank-/Pumpeneinstellungen |
+| `data/irrigation_runtime.json` | Automatikpause, reserviertes Tagesbudget, Einziehpausen, Reaktionsprüfung und unterbrochene Vorgänge |
 | `data/fan_control.json` | Lüftereinstellungen |
 | `data/timelapse.json` | Zeitrafferkonfiguration |
 | `photos/` | Aufgenommene Fotos |
@@ -770,6 +824,7 @@ PPFD und DLI werden aus Lux berechnet und nicht als eigene Messspalten gespeiche
 | Bodenfeuchte | `GET/POST /api/soil/config`, `GET /api/soil/status` |
 | Bewässerung | `GET/POST /api/irrigation/config`, `GET /api/irrigation/status`, `GET /api/irrigation/history` |
 | Manueller Pumpentest | `POST /api/irrigation/test`, `POST /api/irrigation/stop` |
+| Automatik | `POST /api/irrigation/automation` mit `action: resume`, `pause` oder `reset_fault` (zusätzlich `pot_id`) |
 | Entscheidungsvorschau | `POST /api/irrigation/preview` |
 | Lüfter | `GET/POST /api/fans/config`, `GET /api/fans/status` |
 | Kamera | `GET /api/camera/status`, `GET /api/camera/stream`, `GET /api/camera/image`, `POST /api/camera/capture` |
@@ -800,7 +855,8 @@ curl http://127.0.0.1:8000/api/irrigation/status
 | `lamp_profiles.py` | Getrennte Lampenprofile |
 | `gp8600.py`, `lamp_control.py`, `lamp_dac_test.py` | DAC-Treiber, Lampencontroller und Ausgangstest |
 | `irrigation.py`, `fan_control.py` | Einstellungen und Entscheidungsvorschau; keine Automatik-Ausgabe |
-| `pump_control.py` | Getrennte GPIO-Ausgänge, begrenzte manuelle Tests, gegenseitige Sperre und optionaler Tankcheck |
+| `pump_control.py` | Getrennte GPIO-Ausgänge, Laufzeit-/Daten-Watchdog, manuelle Tests und gemeinsame Pumpensperre |
+| `watering_control.py` | Bodenfeuchte-Automatik, Tagesbudget, Einziehpause, Reaktionsprüfung und Wiederanlauf |
 | `tank_switch.py` | WLSW1-Eingang, Entprellung und Tankdiagnose |
 | `soil_sensor.py` | ADS1115-Auslesung, Messwertcache und CLI-Test |
 | `templates/index.html` | Dashboard |
@@ -818,6 +874,7 @@ node tests/test_layout_choice.cjs
 node tests/test_dashboard.cjs
 node tests/test_uv_ui.cjs
 node tests/test_lamp_ui.cjs
+node tests/test_watering_ui.cjs
 ```
 
 JavaScript-Syntax prüfen (Node.js erforderlich):
@@ -837,12 +894,10 @@ Pumpen-/Lüftertests und eine visuelle Browserprüfung werden dadurch nicht erse
 ## Geplante Erweiterungen
 
 - Provisorische SEN0308-Kalibrierung nach endgültigem Einbau prüfen.
-- Bewässerungsautomatik und Mengenprotokollierung an den Pumpentreiber anbinden.
 - Geführte Pumpenkalibrierung: Schlauch befüllen, 60 Sekunden laufen lassen,
   aufgefangene ml eingeben; bisher noch nicht implementiert.
 - Laufzeitgrenze an die benötigten Dosiermengen und zulässige Pumpenlaufzeit anpassen.
-- Bewässerungsautomatik mit Tank-/Laufzeitabschaltung, Tageslimit,
-  Einziehpause und Protokollierung realer Läufe umsetzen.
+- Tankprüfung für die Automatik nach Wiederinbetriebnahme des Schwimmerschalters ergänzen.
 - Überlaufsensor in der Auffangwanne zur Abschaltung beider Pumpen ergänzen;
   Sensorwahl und Umsetzung sind noch offen.
 - Gemeinsame Lüfter-PWM an GPIO18 über den NA-FC1 umsetzen; Signalstufe prüfen und Drehzahlerfassung ergänzen.
@@ -924,3 +979,4 @@ Verbindungsklemmen und weiteres Montagematerial werden bei Bedarf lokal beschaff
 ## Lizenz
 
 Noch nicht festgelegt. Eine Lizenzdatei wurde bisher nicht ergänzt.
+

@@ -2018,7 +2018,7 @@ document.addEventListener(
 
 
 
-// Display-only irrigation setup: no start/stop requests or hardware commands.
+// Irrigation settings: saving pauses execution; start is a separate action.
 function setupIrrigation() {
     const form = $("irrigationForm");
     const fields = $("irrigationFields");
@@ -2035,8 +2035,8 @@ function setupIrrigation() {
         $("waterSummary" + id).textContent = valid
             ? "Fördermenge: " + (ml / seconds).toFixed(2) + " ml/s"
               + (dose > 0 ? " · berechnete Laufzeit: " + (dose * seconds / ml).toFixed(1) + " s" : "")
-              + " · Hardwareausgabe gesperrt"
-            : "Pumpenkalibrierung ausstehend · Hardwareausgabe gesperrt";
+              + " · Start über Automatik starten"
+            : "Pumpenkalibrierung ausstehend";
     }
 
     function showConfig(config) {
@@ -2067,7 +2067,7 @@ function setupIrrigation() {
             if (!response.ok) throw new Error("Laden fehlgeschlagen");
             showConfig(await response.json());
             fields.disabled = false;
-            message.textContent = "Einstellungen können gespeichert werden. Hardwareausgabe bleibt gesperrt.";
+            message.textContent = "Speichern pausiert die Automatik. Anschliessend ausdrücklich starten.";
         } catch (error) {
             message.textContent = "Einstellungen konnten nicht geladen werden.";
             retry.hidden = false;
@@ -2104,7 +2104,7 @@ function setupIrrigation() {
                 throw new Error(typeof body.detail === "string" ? body.detail : "Speichern fehlgeschlagen.");
             }
             showConfig(await response.json());
-            message.textContent = "Gespeichert. Hardware bleibt deaktiviert.";
+            message.textContent = "Gespeichert. Automatik pausiert; zum Bewässern ausdrücklich starten.";
         } catch (error) {
             message.textContent = error.message || "Speichern fehlgeschlagen. Bitte erneut versuchen.";
         } finally {
@@ -2116,5 +2116,6 @@ function setupIrrigation() {
     retry.addEventListener("click", load);
     load();
 }
+
 
 

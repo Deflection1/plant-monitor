@@ -24,13 +24,14 @@ class LampAppTests(unittest.TestCase):
         nodes = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name in wanted]
         for node in nodes:
             node.decorator_list = [d for d in node.decorator_list if isinstance(d, ast.Name)]
-        async def idle():
-            await asyncio.Event().wait()
+        async def idle(*args):
+            await (args[0] if args else asyncio.Event()).wait()
         self.ns.update(asyncio=asyncio, asynccontextmanager=asynccontextmanager,
                        suppress=suppress, FastAPI=object, init_db=Mock(),
                        start_camera=Mock(), stop_camera=Mock(),
                        measurement_worker=idle, timelapse_worker=idle,
-                       TANK_SWITCH=Mock())
+                       TANK_SWITCH=Mock(), PUMP_CONTROLLER=Mock(),
+                       irrigation_worker=idle, IRRIGATION_CONFIG={})
         exec(compile(ast.Module(body=nodes, type_ignores=[]), str(test_configuration.ROOT / "app.py"), "exec"), self.ns)
         async def run():
             async with self.ns["lifespan"](None):
@@ -54,3 +55,4 @@ class LampAppTests(unittest.TestCase):
         self.assertFalse(result["output_state"]["output_available"])
         self.assertEqual(result["output_state"]["error"], "bus offline")
         self.assertEqual(self.ns["load_lamp_config"]()["power_percent"], 50)
+

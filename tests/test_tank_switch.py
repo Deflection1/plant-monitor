@@ -91,7 +91,9 @@ class TankSwitchTests(unittest.TestCase):
                  and n.name in {"irrigation_status_read", "tank_status_read", "tank_worker"}]
         for node in nodes:
             node.decorator_list = []
-        ns = {"TANK_SWITCH": self.sensor, "irrigation_status": irrigation_status, "asyncio": asyncio}
+        ns = {"TANK_SWITCH": self.sensor, "irrigation_status": irrigation_status, "asyncio": asyncio,
+              "PUMP_CONTROLLER": Mock(status=Mock(side_effect=irrigation_status)),
+              "WATERING_CONTROLLER": Mock(status=Mock(return_value={"paused": True}))}
         exec(compile(ast.Module(body=nodes, type_ignores=[]), "app.py", "exec"), ns)
         for closed, expected in [(True, "ok"), (False, "empty")]:
             self.sample(closed)
@@ -109,3 +111,4 @@ class TankSwitchTests(unittest.TestCase):
             stop.set()
             await asyncio.wait_for(task, 1)
         asyncio.run(run())
+

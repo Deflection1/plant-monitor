@@ -50,7 +50,8 @@ def load_functions(directory):
               normalize_lamp_config=normalize_lamp_config, update_lamp_profile=update_lamp_profile,
               Body=lambda *a: None, CONFIG_LOCK=threading.RLock(),
               TIMELAPSE_DEFAULT_INTERVAL_MINUTES=720,
-              LAMP_CONTROLLER=Mock(apply=Mock(return_value={"output_available": False})))
+              LAMP_CONTROLLER=Mock(apply=Mock(return_value={"output_available": False})),
+              WATERING_CONTROLLER=Mock())
     for prefix in ('SOIL', 'LAMP', 'TIMELAPSE'):
         ns[prefix + '_CONFIG_FILE'] = directory / (prefix.lower() + '.json')
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(ROOT / 'app.py'), 'exec'), ns)
@@ -182,3 +183,4 @@ class ConfigTests(unittest.TestCase):
 
 
 if __name__ == '__main__': unittest.main()
+

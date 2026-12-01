@@ -21,8 +21,11 @@
 
     function render(status) {
         if (window.renderTankStatus) window.renderTankStatus(status);
+        if (window.renderWateringAutomation) window.renderWateringAutomation(status);
         const connected = status?.hardware_connected === true;
         const available = connected && status?.output_available === true;
+        const hardware = document.getElementById("pumpHardwareStatus");
+        if (hardware) hardware.textContent = available ? "Pumpenausgänge bereit" : "Pumpenausgänge nicht verfügbar";
         document.querySelectorAll("[data-pump-test]").forEach(button => {
             button.disabled = !available || (status?.test_requires_tank !== false && !status?.tank_ok) || status?.active_pump != null;
         });
@@ -40,6 +43,7 @@
                 pump?.state === "error" ? "Pumpenfehler" : "Nicht verfügbar";
         }
     }
+    window.renderPumpStatus = render;
 
     async function refresh() {
         if (document.hidden) {
@@ -91,3 +95,4 @@
         () => command("/api/irrigation/stop", {}));
     refresh();
 })();
+

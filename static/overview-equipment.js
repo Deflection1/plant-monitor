@@ -44,7 +44,7 @@
     }
     function water(config, status) {
         if (!Array.isArray(config?.pumps) || config.pumps.length !== 2 || !Array.isArray(status?.pumps)) throw new Error("Invalid water configuration");
-        set("ovWaterStatus", hardware(status));
+        set("ovWaterStatus", status?.automation?.message || hardware(status));
         // Only explicitly known tank values are represented as known.
         const tank = {empty:"Leer",ok:"Wasser vorhanden",full:"Wasser vorhanden",unknown:"Unbekannt"}[status.tank_state] || "Unbekannt";
         set("ovWaterTank", (config.tank_name || "Tank") + " · " + tank);
@@ -52,7 +52,11 @@
             const p = config.pumps.find(p => p.id === id);
             if (!p) throw new Error("Missing pump");
             const dose = number(p.dose_ml) ? fmt(p.dose_ml) + " ml je Gabe" : "Menge offen";
-            set("ovWaterPot" + id, (p.enabled === true ? "Automatik vorgemerkt" : "Automatik aus") + " · " + dose);
+            const auto = status.automation;
+            const pot = auto?.pots?.find(pot => pot.id === id);
+            const state = pot?.fault ? "Gesperrt" : !p.enabled ? "Automatik aus" :
+                auto?.paused ? "Automatik pausiert" : auto ? "Automatik aktiv" : "Status unbekannt";
+            set("ovWaterPot" + id, state + " · " + dose);
         }
 
     }
@@ -186,3 +190,4 @@
     setInterval(refresh, 15000);
     refresh();
 })();
+

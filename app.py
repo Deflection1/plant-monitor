@@ -9,6 +9,7 @@ from lamp_control import LampController
 from tank_switch import TankSwitch
 from irrigation import default_irrigation_config, validate_irrigation_config, initialize_pump_calibration, irrigation_status, plan_watering
 from pump_control import PumpController
+from watering_control import WateringController
 from fan_control import default_fan_config, validate_fan_config, fan_status
 import os
 import shutil
@@ -57,6 +58,7 @@ from database import (
     get_history,
     get_light_today,
     get_watering_history,
+    record_watering_event,
     lux_to_ppfd,
     CENTER_FACTOR,
     LIGHT_ON_LUX,
@@ -368,6 +370,38 @@ TANK_SWITCH = TankSwitch()
 PUMP_CONTROLLER = PumpController(
     TANK_SWITCH, require_tank=os.getenv("PUMP_TEST_REQUIRE_TANK", "0") != "0"
 )
+WATERING_CONTROLLER = WateringController(
+    PUMP_CONTROLLER, BASE_DIR / "data" / "irrigation_runtime.json",
+    record_watering_event
+)
+
+
+def automation_tick():
+    data = read_soil()
+    with CONFIG_LOCK:
+        data = add_soil_values(data)
+        moisture = [data.get("soil_moisture_" + str(i)) for i in (1, 2)]
+        if data.get("soil_adc_connected") is not True:
+            moisture = [None, None]
+        WATERING_CONTROLLER.tick(IRRIGATION_CONFIG, moisture)
+
+
+async def irrigation_worker(stop):
+    while not stop.is_set():
+        try:
+            await asyncio.to_thread(automation_tick)
+        except Exception as error:
+            print("Bewässerungsautomatik:", error)
+            # Invalidate the last sample even if the ADC reader raises.
+            with CONFIG_LOCK:
+                try:
+                    WATERING_CONTROLLER.tick(IRRIGATION_CONFIG, [None, None])
+                except Exception:
+                    PUMP_CONTROLLER.stop("Automatikfehler")
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=5)
+        except asyncio.TimeoutError:
+            pass
 
 
 async def tank_worker(stop):
@@ -753,6 +787,8 @@ async def lifespan(
     init_db()
     await asyncio.to_thread(TANK_SWITCH.sample)
     await asyncio.to_thread(PUMP_CONTROLLER.initialize)
+    irrigation_stop_event = asyncio.Event()
+    irrigation_task = asyncio.create_task(irrigation_worker(irrigation_stop_event))
     tank_stop = asyncio.Event()
     tank_task = asyncio.create_task(tank_worker(tank_stop))
     await asyncio.to_thread(apply_lamp_output)
@@ -784,7 +820,14 @@ async def lifespan(
     try:
         yield
     finally:
+        irrigation_stop_event.set()
+        await irrigation_task
         await asyncio.to_thread(PUMP_CONTROLLER.close)
+        # Account for a run stopped by orderly service shutdown.
+        try:
+            await asyncio.to_thread(WATERING_CONTROLLER.tick, IRRIGATION_CONFIG, [None, None])
+        except Exception as error:
+            print("Bewässerungsabschluss:", error)
         tank_stop.set()
         await tank_task
         await asyncio.to_thread(TANK_SWITCH.close)
@@ -1000,6 +1043,10 @@ def irrigation_config_update(payload: dict = Body(...)):
         updated = validate_irrigation_config(payload)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+    try:
+        WATERING_CONTROLLER.pause("Einstellungen geändert; Automatik erneut starten")
+    except RuntimeError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
     persist_config(IRRIGATION_CONFIG_FILE, updated)
     IRRIGATION_CONFIG = updated
     return {"status": "ok", **updated}
@@ -1031,13 +1078,16 @@ def irrigation_history_read():
 @app.get("/api/irrigation/status")
 def irrigation_status_read():
     tank = TANK_SWITCH.status()
-    return {**PUMP_CONTROLLER.status(), "tank_state": tank["tank_state"],
+    return {**PUMP_CONTROLLER.status(), "automation": WATERING_CONTROLLER.status(),
+            "tank_state": tank["tank_state"],
             "tank_ok": tank["tank_ok"], "tank_sensor": tank}
 
 
 @app.post("/api/irrigation/test")
+@configuration_locked
 def irrigation_test(payload: dict = Body(...)):
     try:
+        WATERING_CONTROLLER.pause("Manueller Test; Automatik pausiert")
         return PUMP_CONTROLLER.start(payload.get("pump_id"), payload.get("seconds", 30))
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
@@ -1046,8 +1096,33 @@ def irrigation_test(payload: dict = Body(...)):
 
 
 @app.post("/api/irrigation/stop")
+@configuration_locked
 def irrigation_stop():
-    return PUMP_CONTROLLER.stop()
+    try:
+        WATERING_CONTROLLER.pause("Manuell gestoppt")
+    except RuntimeError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    return irrigation_status_read()
+
+
+@app.post("/api/irrigation/automation")
+@configuration_locked
+def irrigation_automation(payload: dict = Body(...)):
+    try:
+        action = payload.get("action")
+        if action == "resume":
+            WATERING_CONTROLLER.resume(IRRIGATION_CONFIG)
+        elif action == "pause":
+            WATERING_CONTROLLER.pause()
+        elif action == "reset_fault":
+            WATERING_CONTROLLER.reset_fault(payload.get("pot_id"))
+        else:
+            raise ValueError("resume, pause oder reset_fault erwartet")
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except RuntimeError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    return irrigation_status_read()
 
 
 @app.get("/api/tank/status")
@@ -1352,6 +1427,10 @@ def soil_config_update(payload: dict = Body(...)):
         updated = validate_soil_config(payload)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+    try:
+        WATERING_CONTROLLER.pause("Bodenkalibrierung geändert; Automatik erneut starten")
+    except RuntimeError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
     save_soil_config(updated)
     SOIL_CONFIG = updated
     return {"status": "ok", **SOIL_CONFIG}
@@ -1417,6 +1496,7 @@ def soil_status():
             }
         ]
     }
+
 
 
 
