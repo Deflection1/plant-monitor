@@ -607,6 +607,30 @@ def record_watering_event(event_id, pot_id, timestamp, duration_seconds, flow_ml
         db.execute("INSERT INTO watering_events VALUES (?, ?, ?, ?, ?, ?)", values)
 
 
+def get_watering_series(range_name="24h", now=None):
+    """Sum logged doses per history bucket; independent of climate measurements."""
+    if range_name not in RANGES:
+        range_name = "24h"
+    seconds, bucket = RANGES[range_name]
+    end = int(time.time() if now is None else now)
+    start = end - seconds
+    with get_connection() as db:
+        rows = db.execute("""
+            SELECT CAST(timestamp / ? AS INTEGER) * ? AS bucket,
+                   SUM(CASE WHEN pot_id = 1 THEN duration_seconds * flow_ml_s ELSE 0 END) AS ml_1,
+                   SUM(CASE WHEN pot_id = 2 THEN duration_seconds * flow_ml_s ELSE 0 END) AS ml_2
+            FROM watering_events
+            WHERE timestamp >= ? AND timestamp <= ? AND trigger != 'calibration'
+            GROUP BY CAST(timestamp / ? AS INTEGER)
+            ORDER BY bucket
+        """, (bucket, bucket, start, end, bucket)).fetchall()
+    return {"estimated": True, "range": range_name, "bucket_seconds": bucket,
+            "start": start, "end": end,
+            "total_ml": [round(sum(row[key] for row in rows), 1) for key in ("ml_1", "ml_2")],
+            "points": [{"timestamp": row["bucket"], "ml_1": round(row["ml_1"], 1),
+                        "ml_2": round(row["ml_2"], 1)} for row in rows]}
+
+
 def get_watering_history(now=None):
     from datetime import timedelta
     from zoneinfo import ZoneInfo
@@ -644,3 +668,4 @@ def get_watering_history(now=None):
             "trigger": last["trigger"]
         }
     }
+

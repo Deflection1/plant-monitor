@@ -27,10 +27,10 @@
 <meta name="theme-color" content="#102c2b">
 <link rel="stylesheet" id="sidebarLayoutStylesheet" href="/static/dashboard-layout.css?v=1">
 <link rel="stylesheet" href="/static/layout-choice.css?v=1">
-<script src="/static/theme.js?v=osrs-1"></script>
+<script src="/static/theme.js?v=watering-chart-1"></script>
 <script src="/static/layout-choice.js?v=1"></script>
 <link rel="stylesheet" href="/static/photo-gallery.css?v=1">
-<link rel="stylesheet" href="/static/irrigation-ui.css?v=1">
+<link rel="stylesheet" href="/static/irrigation-ui.css?v=watering-chart-1">
 </head>
 
 
@@ -532,6 +532,12 @@
                 <div class="chart-canvas">
                     <canvas id="uvChart"></canvas>
                 </div>
+            </div>
+
+            <div class="chart-box watering-history-chart">
+                <div class="chart-title"><svg class="chart-title-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3S5 11 5 15a7 7 0 0 0 14 0c0-4-7-12-7-12Z"/><path d="M8 15a4 4 0 0 0 4 4"/></svg>Bewässerung · ml</div>
+                <p class="watering-chart-note" id="wateringHistoryChartNote" role="status">Bewässerungsverlauf wird geladen …</p>
+                <div class="chart-canvas"><canvas id="wateringHistoryChart" aria-label="Protokollierte Wassermengen für Topf 1 und Topf 2"></canvas></div>
             </div>
 
 
@@ -1663,8 +1669,9 @@
 <script src="/static/chart.umd.min.js?v=1"></script>
 
 <script src="/static/dashboard.js?v=1"></script>
-<script src="/static/app.js?v=irrigation-cards-2"></script>
-<script src="/static/history-animation.js?v=1"></script>
+<script src="/static/app.js?v=watering-chart-1"></script>
+<script src="/static/watering-chart.js?v=1"></script>
+<script src="/static/history-animation.js?v=watering-chart-1"></script>
 
 <script src="/static/overview.js?v=ppfd-overview-1"></script>
 <script src="/static/tank-status.js?v=1"></script>

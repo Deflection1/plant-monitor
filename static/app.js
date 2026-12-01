@@ -849,7 +849,7 @@ async function loadHistory() {
         soilMoisture2Chart.update();
 
 
-        window.dispatchEvent(new CustomEvent("plant:history", {detail: {range: requestedRange, points, labels}}));
+        window.dispatchEvent(new CustomEvent("plant:history", {detail: {range: requestedRange, points, labels, watering: result.watering}}));
     } catch (error) {
         if (requestedRange === historyRange) window.dispatchEvent(new Event("plant:history-error"));
 

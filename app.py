@@ -58,6 +58,7 @@ from database import (
     get_history,
     get_light_today,
     get_watering_history,
+    get_watering_series,
     record_watering_event,
     lux_to_ppfd,
     CENTER_FACTOR,
@@ -968,7 +969,8 @@ def history(
         "points":
             get_history(
                 range_name
-            )
+            ),
+        "watering": get_watering_series(range_name)
     }
 
 

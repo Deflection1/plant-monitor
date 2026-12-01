@@ -39,7 +39,7 @@
     function updateCharts() {
         if (!window.Chart?.getChart) return;
         const palette = palettes[current];
-        const ids = [...Object.keys(palette.series), "ovWaterChart", "overviewClimateChart", "overviewLuxChart"];
+        const ids = [...Object.keys(palette.series), "ovWaterChart", "wateringHistoryChart", "overviewClimateChart", "overviewLuxChart"];
         ids.forEach(id => {
             const chart = window.Chart.getChart(id);
             if (!chart) return;
@@ -52,8 +52,9 @@
             if (chart.options.plugins?.legend?.labels) chart.options.plugins.legend.labels.color = palette.tick;
             chart.data.datasets.forEach((dataset, i) => {
                 const color = id === "overviewClimateChart" ? [palette.series.temperatureChart, palette.series.humidityChart][i] : id === "overviewLuxChart" ? palette.series.luxChart : palette.series[id];
-                dataset.backgroundColor = id === "ovWaterChart" ? palette.water[i] : color;
-                if (id === "ovWaterChart") dataset.borderRadius = palette.barRadius;
+                const water = id === "ovWaterChart" || id === "wateringHistoryChart";
+                dataset.backgroundColor = water ? palette.water[i] : color;
+                if (water) dataset.borderRadius = palette.barRadius;
                 else dataset.borderColor = color;
             });
             chart.update("none");
@@ -105,3 +106,4 @@
         }
     });
 })();
+

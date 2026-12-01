@@ -1,7 +1,7 @@
 // Replay the detailed history animation when previously hidden canvases appear.
 (() => {
     const ids = ["temperatureChart", "humidityChart", "vpdChart", "luxChart",
-        "uvChart", "soilMoisture1Chart", "soilMoisture2Chart"];
+        "uvChart", "soilMoisture1Chart", "soilMoisture2Chart", "wateringHistoryChart"];
     const visible = new Set();
     function animate(id) {
         if (document.hidden) return;
@@ -28,3 +28,4 @@
         });
     });
 })();
+

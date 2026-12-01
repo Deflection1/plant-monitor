@@ -1,4 +1,8 @@
 /* Shared, scoped irrigation layout. Colours follow the selected theme. */
+.watering-history-chart .watering-chart-note {
+    display: block; margin: 8px 0 12px; min-height: 2.6em;
+    color: var(--muted); font-size: .75rem; line-height: 1.5;
+}
 #irrigationControlSection {
     --watering-accent: var(--green-light, #8ce2be);
     --watering-surface: color-mix(in srgb, var(--panel, #173a37) 92%, var(--text, white) 8%);

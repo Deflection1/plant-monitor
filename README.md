@@ -202,6 +202,15 @@ Geräteeinstellungen werden unabhängig davon auf dem Pi gespeichert.
 Die Zeiträume **24 Stunden, 7 Tage, 30 Tage und 1 Jahr** werden gemeinsam
 für Übersicht und vollständige Verläufe gewählt.
 
+Neben Bodenfeuchte und UV zeigt **„Bewässerung · ml“** die protokollierten
+Wassergaben als getrennte Balken für beide Töpfe. Die Auswahl der Zeitspanne
+gilt ebenfalls für dieses Diagramm. Mengen werden je Zeitintervall summiert,
+nicht gemittelt, und aus tatsächlicher Laufzeit und Pumpenkalibrierung
+geschätzt. Die Zeitachse orientiert sich an den vorhandenen Sensor- und
+Bewässerungsdaten. Auch ohne Klimamessungen bleiben protokollierte
+Wassergaben darstellbar. Pumpentests werden nicht als Topfbewässerung erfasst;
+ohne Ereignisse erscheint ein entsprechender Hinweis.
+
 Das Lichtsymbol folgt dem Luxwert am Sensor. Bei einem Abruffehler oder
 mehr als 20 Sekunden ohne gültigen Empfang im Browser wird sein Zustand
 unbekannt. Es bestätigt nicht den elektrischen Lampenzustand.
@@ -855,6 +864,10 @@ PPFD und DLI werden aus Lux berechnet und nicht als eigene Messspalten gespeiche
 
 Die Entscheidungsvorschau erwartet `pot_id`, `moisture`, `sensor_age_seconds`,
 `tank_ok`, `seconds_since_last` und `used_today_ml`; sie startet keinen Lauf.
+
+`/api/history` enthält zusätzlich `watering` mit `estimated`,
+`bucket_seconds`, `start`, `end`, `total_ml` und `points`. Jeder
+Wasser-Datenpunkt enthält `timestamp`, `ml_1` und `ml_2`.
 
 Lokale Abfragen bei laufendem Dienst:
 
