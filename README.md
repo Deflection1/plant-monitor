@@ -4,7 +4,7 @@ Web-Dashboard für einen Pflanzenschrank auf einem **Raspberry Pi 4**.
 FastAPI liefert Klima- und Lichtwerte, SQLite speichert die Messhistorie.
 Die Oberfläche verbindet Messwerte, Geräteeinstellungen, Kamera und Zeitraffer.
 
-**Dokumentationsstand: 12.10.2026 · `main`**
+**Dokumentationsstand: 01.12.2026 · `main`**
 
 ## Funktionsstand
 
@@ -570,8 +570,17 @@ Fördermenge (ml/s) = aufgefangene Menge / gemessene Sekunden
 Pumpdauer (s) = gewünschte Menge / Fördermenge
 ```
 
-Die Kalibrierung ist derzeit **eine Eingabe von gemessenen ml und Sekunden
-pro Pumpe**, kein automatisch gestarteter Lauf. Unvollständige Kalibrierung
+Die Kalibrierung speichert **gemessene ml und Sekunden pro Pumpe**.
+Für **Pumpe 1 sind 50 ml in 30 Sekunden** hinterlegt
+(1,67 ml/s bzw. 100 ml/min, Messung vom 01.12.2026).
+Neue Konfigurationen verwenden diese Werte. Bei vorhandenen Einstellungen
+wird eine vollständig leere Kalibrierung von Pumpe 1 beim Laden ergänzt,
+sofern sie mit der gespeicherten Dosiermenge und Laufzeitgrenze vereinbar ist.
+Vorhandene Kalibrierungen und alle übrigen Einstellungen bleiben erhalten.
+Die Ergänzung wird beim nächsten Speichern der Einstellungen mitgespeichert.
+Pumpe 2 bleibt ohne Vorgabe und muss separat gemessen werden.
+Die Fördermenge wird nicht automatisch gemessen; den manuellen Testlauf
+startet der Benutzer. Unvollständige Kalibrierung
 und eine Dosierdauer oberhalb der Laufzeitgrenze werden abgelehnt.
 Die konfigurierbare Grenze beträgt **1–600 Sekunden**; ein 20-Minuten-Lauf
 ist damit aktuell nicht konfigurierbar.

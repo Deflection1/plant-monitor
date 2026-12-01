@@ -6,7 +6,8 @@ def pump_defaults(index):
     return {"id": index, "name": f"Pumpe Topf {index}", "enabled": False,
             "threshold_percent": None, "dose_ml": None, "pause_minutes": 30,
             "daily_limit_ml": None, "max_run_seconds": 60,
-            "calibration_ml": None, "calibration_seconds": None}
+            "calibration_ml": 50 if index == 1 else None,
+            "calibration_seconds": 30 if index == 1 else None}
 
 
 def default_irrigation_config():
@@ -62,6 +63,23 @@ def validate_irrigation_config(payload):
             raise ValueError("Für Automatik bitte Schwelle, Menge, Tageslimit und Kalibrierung ausfüllen.")
         result.append(p)
     return {"tank_name": name(payload["tank_name"]), "pumps": result}
+
+
+def initialize_pump_calibration(payload):
+    """Fill only an empty pump-1 calibration, preserving saved configuration."""
+    config = validate_irrigation_config(payload)
+    pump = config["pumps"][0]
+    if pump["calibration_ml"] is None and pump["calibration_seconds"] is None:
+        candidate = {**config, "pumps": [
+            {**pump, "calibration_ml": 50, "calibration_seconds": 30},
+            dict(config["pumps"][1])
+        ]}
+        try:
+            return validate_irrigation_config(candidate)
+        except ValueError:
+            # Preserve a saved dose/limit combination that cannot use this rate.
+            return config
+    return config
 
 
 def plan_watering(pump, *, moisture, sensor_age_seconds, tank_ok,

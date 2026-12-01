@@ -7,7 +7,7 @@ from configuration import atomic_write_json, next_capture_time, validate_soil_co
 from lamp_profiles import normalize_lamp_config, update_lamp_profile
 from lamp_control import LampController
 from tank_switch import TankSwitch
-from irrigation import default_irrigation_config, validate_irrigation_config, irrigation_status, plan_watering
+from irrigation import default_irrigation_config, validate_irrigation_config, initialize_pump_calibration, irrigation_status, plan_watering
 from pump_control import PumpController
 from fan_control import default_fan_config, validate_fan_config, fan_status
 import os
@@ -131,7 +131,7 @@ FAN_CONFIG = load_fan_config()
 
 def load_irrigation_config():
     try:
-        return validate_irrigation_config(json.loads(IRRIGATION_CONFIG_FILE.read_text()))
+        return initialize_pump_calibration(json.loads(IRRIGATION_CONFIG_FILE.read_text()))
     except FileNotFoundError:
         return default_irrigation_config()
     except (OSError, ValueError) as error:

@@ -1,5 +1,6 @@
 import unittest
-from irrigation import default_irrigation_config, validate_irrigation_config, plan_watering
+import copy
+from irrigation import default_irrigation_config, validate_irrigation_config, initialize_pump_calibration, plan_watering
 
 
 class IrrigationTests(unittest.TestCase):
@@ -11,6 +12,48 @@ class IrrigationTests(unittest.TestCase):
         self.pump = self.config["pumps"][0]
         self.state = dict(moisture=20, sensor_age_seconds=10, tank_ok=True,
                           seconds_since_last=3600, used_today_ml=0)
+
+    def test_measured_pump_one_default(self):
+        config = default_irrigation_config()
+        self.assertEqual(config["pumps"][0]["calibration_ml"], 50)
+        self.assertEqual(config["pumps"][0]["calibration_seconds"], 30)
+        self.assertIsNone(config["pumps"][1]["calibration_ml"])
+        self.assertIsNone(config["pumps"][1]["calibration_seconds"])
+        self.assertFalse(any(p["enabled"] for p in config["pumps"]))
+
+    def test_fill_empty_existing_calibration(self):
+        saved = default_irrigation_config()
+        saved["tank_name"] = "Mein Tank"
+        saved["pumps"][0].update(name="Meine Pumpe", calibration_ml=None,
+                                 calibration_seconds=None)
+        saved["pumps"][1].update(calibration_ml=45, calibration_seconds=30)
+        before = copy.deepcopy(saved)
+        loaded = initialize_pump_calibration(saved)
+        self.assertEqual(loaded["pumps"][0]["calibration_ml"], 50)
+        self.assertEqual(loaded["pumps"][0]["calibration_seconds"], 30)
+        self.assertEqual(loaded["pumps"][0]["name"], "Meine Pumpe")
+        self.assertEqual(loaded["tank_name"], "Mein Tank")
+        self.assertEqual(loaded["pumps"][1], saved["pumps"][1])
+        self.assertEqual(saved, before)
+
+    def test_preserve_existing_calibration(self):
+        saved = default_irrigation_config()
+        saved["pumps"][0].update(calibration_ml=70, calibration_seconds=30)
+        self.assertEqual(initialize_pump_calibration(saved),
+                         validate_irrigation_config(saved))
+
+    def test_preserve_settings_when_rate_exceeds_saved_limit(self):
+        saved = default_irrigation_config()
+        saved["pumps"][0].update(calibration_ml=None, calibration_seconds=None,
+                                 dose_ml=100, max_run_seconds=10)
+        self.assertEqual(initialize_pump_calibration(saved),
+                         validate_irrigation_config(saved))
+
+    def test_measured_rate_in_preview(self):
+        pump = default_irrigation_config()["pumps"][0]
+        pump.update(enabled=True, threshold_percent=35, dose_ml=50,
+                    daily_limit_ml=100)
+        self.assertEqual(plan_watering(pump, **self.state)["duration_seconds"], 30)
 
     def test_dose_and_calibration(self):
         plan = plan_watering(self.pump, **self.state)
