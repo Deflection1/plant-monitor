@@ -1087,7 +1087,7 @@ def irrigation_status_read():
 @configuration_locked
 def irrigation_test(payload: dict = Body(...)):
     try:
-        WATERING_CONTROLLER.pause("Manueller Test; Automatik pausiert")
+        WATERING_CONTROLLER.prepare_test()
         return PUMP_CONTROLLER.start(payload.get("pump_id"), payload.get("seconds", 30))
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error

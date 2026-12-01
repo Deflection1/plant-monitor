@@ -1,4 +1,4 @@
-"""Bounded manual pump tests. GPIO setup does not energize either output."""
+"""Independent bounded outputs for two pumps with separate suction hoses."""
 import threading
 import time
 
@@ -13,36 +13,35 @@ def open_output(pin):
 class PumpController:
     def __init__(self, tank, factory=open_output, clock=time.monotonic, require_tank=True):
         self.require_tank = require_tank
-        self.tank = tank
-        self.factory = factory
-        self.clock = clock
+        self.tank, self.factory, self.clock = tank, factory, clock
         self.lock = threading.RLock()
         self.outputs = {}
-        self.active = None
-        self.trigger = None
-        self.started = None
-        self.guard = None
+        self.runs = {}
+        self.errors = {1: None, 2: None}
+        self.last_runs = {1: None, 2: None}
         self.last_run = None
-        self.deadline = None
         self.error = None
         self.message = "Pumpenausgänge noch nicht initialisiert"
         self.closed = False
         self.stop_event = threading.Event()
         self.thread = None
 
+    @property
+    def active(self):
+        # Compatibility for older callers; new callers use active_pumps.
+        with self.lock:
+            return min(self.runs) if self.runs else None
+
     def initialize(self):
         with self.lock:
-            try:
-                for id, pin in PINS.items():
+            for id, pin in PINS.items():
+                try:
                     self.outputs[id] = self.factory(pin)
-                self.message = "Manueller Pumpentest bereit"
-            except Exception as error:
-                self.error = str(error)
-                for output in self.outputs.values():
-                    output.close()
-                self.outputs.clear()
+                except Exception as error:
+                    self.errors[id] = str(error)
+            self.message = "Unabhängige Pumpenausgänge bereit"
             self.thread = threading.Thread(target=self._watch, daemon=True,
-                                           name="pump-test-watchdog")
+                                           name="pump-watchdog")
             self.thread.start()
 
     def start(self, id, seconds=30):
@@ -58,60 +57,67 @@ class PumpController:
         if type(seconds) not in (int, float) or not minimum <= seconds <= limit:
             raise ValueError(f"Laufzeit muss {minimum} bis {limit} Sekunden betragen")
         with self.lock:
-            if self.closed or len(self.outputs) != 2 or self.error:
-                raise RuntimeError("Pumpenausgänge nicht verfügbar")
-            if self.active is not None:
-                raise RuntimeError("Eine Pumpe läuft bereits")
+            if self.closed or id not in self.outputs or self.error or self.errors[id]:
+                raise RuntimeError(f"Pumpenausgang {id} nicht verfügbar")
+            if id in self.runs:
+                raise RuntimeError(f"Pumpe {id} läuft bereits")
             if trigger != "automatic" and self.require_tank:
                 self.tank.sample()
                 if not self.tank.status()["tank_ok"]:
                     raise RuntimeError("Tank leer oder Tankstatus unbekannt")
-            self.active = id
-            self.trigger = trigger
-            self.guard = guard
-            self.started = self.clock()
             if guard is not None and not guard():
-                self.active = self.trigger = self.guard = self.started = None
                 raise RuntimeError("Automatikfreigabe oder Bodenwert fehlt")
-            self.deadline = self.clock() + seconds
+            now = self.clock()
+            self.runs[id] = {"trigger": trigger, "guard": guard,
+                             "started": now, "deadline": now + seconds}
             try:
                 self.outputs[id].on()
             except Exception as error:
-                self.error = str(error)
-                self.stop("GPIO-Fehler")
+                self.errors[id] = str(error)
+                self.stop("GPIO-Fehler", pump_id=id)
                 raise RuntimeError("Pumpenausgabe fehlgeschlagen") from error
             self.message = f"Pumpe {id}: " + ("Automatik läuft" if trigger == "automatic" else "Test läuft")
             return self.status()
 
-    def stop(self, message="Manuell gestoppt"):
+    def stop(self, message="Manuell gestoppt", pump_id=None):
         with self.lock:
-            finished = self.clock()
-            for output in self.outputs.values():
-                try:
-                    output.off()
-                except Exception as error:
-                    self.error = str(error)
-            if self.active is not None:
-                self.last_run = {"pump_id": self.active, "trigger": self.trigger,
-                                 "duration_seconds": max(0, finished - self.started),
-                                 "reason": message}
-            self.active = self.deadline = self.trigger = self.started = self.guard = None
+            if pump_id is not None and (type(pump_id) is not int or pump_id not in PINS):
+                raise ValueError("Pumpe 1 oder 2 erwartet")
+            ids = list(PINS) if pump_id is None else [pump_id]
+            for id in ids:
+                reason = message
+                if id in self.outputs:
+                    try:
+                        self.outputs[id].off()
+                    except Exception as error:
+                        self.errors[id] = str(error)
+                        reason = "GPIO-Abschaltfehler: " + str(error)
+                run = self.runs.pop(id, None)
+                if run is not None:
+                    result = {"pump_id": id, "trigger": run["trigger"],
+                              "duration_seconds": max(0, self.clock() - run["started"]),
+                              "reason": reason}
+                    self.last_runs[id] = self.last_run = result
             self.message = message
             return self.status()
 
     def check(self):
         with self.lock:
-            if self.active is None:
-                return
-            if self.guard is not None and not self.guard():
-                self.stop("Automatik gestoppt: Bodenwert oder Freigabe fehlt")
-                return
-            if self.trigger != "automatic" and self.require_tank:
-                self.tank.sample()
-            if self.trigger != "automatic" and self.require_tank and not self.tank.status()["tank_ok"]:
-                self.stop("Test gestoppt: Tank leer oder unbekannt")
-            elif self.clock() >= self.deadline:
-                self.stop("Laufzeit erreicht")
+            for id, run in list(self.runs.items()):
+                try:
+                    if run["guard"] is not None and not run["guard"]():
+                        self.stop("Automatik gestoppt: Bodenwert oder Freigabe fehlt", pump_id=id)
+                        continue
+                    if run["trigger"] != "automatic" and self.require_tank:
+                        self.tank.sample()
+                        if not self.tank.status()["tank_ok"]:
+                            self.stop("Test gestoppt: Tank leer oder unbekannt", pump_id=id)
+                            continue
+                    if self.clock() >= run["deadline"]:
+                        self.stop("Laufzeit erreicht", pump_id=id)
+                except Exception as error:
+                    self.errors[id] = str(error)
+                    self.stop("Pumpenfehler: " + str(error), pump_id=id)
 
     def _watch(self):
         while not self.stop_event.wait(0.1):
@@ -120,22 +126,29 @@ class PumpController:
             except Exception as error:
                 with self.lock:
                     self.error = str(error)
-                    self.stop("Test wegen Fehler gestoppt")
+                    self.stop("Ausgänge wegen Systemfehler gestoppt")
 
     def status(self):
         with self.lock:
-            ready = len(self.outputs) == 2 and not self.closed and not self.error
-            return {"hardware_connected": ready, "output_available": ready,
-                    "mode": "automatic" if self.trigger == "automatic" else "manual_test",
-                    "active_pump": self.active,
-                    "trigger": self.trigger, "last_run": self.last_run,
+            def ready(id):
+                return id in self.outputs and not self.closed and not self.error and not self.errors[id]
+            active = sorted(self.runs)
+            return {"hardware_connected": bool(self.outputs) and not self.closed,
+                    "output_available": any(ready(id) for id in PINS),
+                    "mode": "automatic" if any(r["trigger"] == "automatic" for r in self.runs.values()) else "manual_test",
+                    "active_pump": active[0] if active else None,
+                    "active_pumps": active, "parallel_allowed": True,
+                    "last_run": self.last_run,
                     "test_requires_tank": self.require_tank,
                     "message": self.message, "error": self.error,
                     "pumps": [{"id": id, "gpio_bcm": pin,
-                               "state": "running" if self.active == id else
-                                        "idle" if ready else "unavailable",
-                               "remaining_seconds": max(0, self.deadline - self.clock())
-                                   if self.active == id else 0,
+                               "output_available": ready(id), "error": self.errors[id],
+                               "state": "running" if id in self.runs else
+                                        "error" if self.errors[id] else "idle" if ready(id) else "unavailable",
+                               "trigger": self.runs.get(id, {}).get("trigger"),
+                               "last_run": self.last_runs[id],
+                               "remaining_seconds": max(0, self.runs[id]["deadline"] - self.clock())
+                                   if id in self.runs else 0,
                                "last_watered_at": None} for id, pin in PINS.items()]}
 
     def close(self):
@@ -149,4 +162,3 @@ class PumpController:
             for output in self.outputs.values():
                 output.close()
             self.outputs.clear()
-

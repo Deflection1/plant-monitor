@@ -89,7 +89,7 @@ class WateringTests(unittest.TestCase):
     def test_dose_time_history_and_durable_budget(self):
         self.start()
         self.assertEqual(self.auto.status()["pots"][0]["used_today_ml"], 50)
-        self.assertIsNotNone(json.loads(self.path.read_text())["active"])
+        self.assertIsNotNone(json.loads(self.path.read_text())["active"][0])
         self.complete()
         self.assertIsNone(self.pumps.active)
         self.assertEqual(len(self.events), 1)
@@ -130,16 +130,17 @@ class WateringTests(unittest.TestCase):
             for _ in range(3): self.advance(5)
             self.assertIsNone(self.pumps.active)
 
-    def test_two_pumps_never_overlap(self):
+    def test_two_pumps_run_together(self):
         self.config["pumps"][1].update(enabled=True, threshold_percent=40,
                                       dose_ml=50, daily_limit_ml=200, pause_minutes=1)
         self.soil[1] = 20
         self.start()
+        self.assertEqual(self.pumps.status()["active_pumps"], [1, 2])
+        self.assertTrue(all(o.value for o in self.pumps.outputs.values()))
         self.complete()
-        for _ in range(3):
-            self.advance(5)
-            self.assertLessEqual(sum(o.value for o in self.pumps.outputs.values()), 1)
-        self.assertEqual(self.pumps.active, 2)
+        self.assertEqual(self.pumps.status()["active_pumps"], [])
+        self.assertEqual({e[1] for e in self.events}, {1, 2})
+        self.assertEqual([p["used_today_ml"] for p in self.auto.status()["pots"]], [50, 50])
 
     def test_pause_and_restart_respect_cooldown(self):
         self.start()
@@ -235,6 +236,74 @@ class WateringTests(unittest.TestCase):
         self.complete()
         self.assertIsNotNone(self.auto.status()["error"])
         self.assertTrue(self.auto.status()["paused"])
+
+    def enable_second(self, dose=50):
+        self.config["pumps"][1].update(enabled=True, threshold_percent=40,
+                                      dose_ml=dose, daily_limit_ml=200, pause_minutes=1)
+        self.soil[1] = 20
+
+    def test_sensor_failure_stops_only_affected_pump(self):
+        self.enable_second(100)
+        self.start()
+        self.soil[0] = None
+        self.advance(5)
+        self.assertEqual(self.pumps.status()["active_pumps"], [2])
+        self.assertIsNotNone(self.auto.status()["pots"][0]["fault"])
+        self.assertIsNone(self.auto.status()["pots"][1]["fault"])
+
+    def test_distinct_durations_keep_distinct_history(self):
+        self.enable_second(100)
+        self.start()
+        self.complete()
+        self.assertEqual(self.pumps.status()["active_pumps"], [2])
+        self.assertEqual([(e[1], e[3]) for e in self.events], [(1, 30)])
+        self.complete()
+        self.assertEqual(self.pumps.status()["active_pumps"], [])
+        self.assertEqual([(e[1], e[3]) for e in self.events], [(1, 30), (2, 60)])
+        self.assertEqual([p["used_today_ml"] for p in self.auto.status()["pots"]], [50, 100])
+
+    def test_global_pause_stops_both_and_logs_each(self):
+        self.enable_second()
+        self.start()
+        self.advance(5)
+        self.auto.pause()
+        self.assertEqual(self.pumps.status()["active_pumps"], [])
+        self.assertEqual([(e[1], e[3]) for e in self.events], [(1, 5), (2, 5)])
+        self.assertTrue(self.auto.status()["paused"])
+
+    def test_restart_recovers_both_reserved_jobs(self):
+        self.enable_second()
+        self.start()
+        self.pumps.stop("power loss")
+        auto = self.make_auto()
+        self.assertTrue(auto.status()["paused"])
+        self.assertTrue(all(p["fault"] for p in auto.status()["pots"]))
+        self.assertEqual([p["used_today_ml"] for p in auto.status()["pots"]], [50, 50])
+
+    def test_version_one_migrates_budget_and_pause(self):
+        legacy = copy.deepcopy(self.auto.state)
+        legacy.update(version=1, paused=False, active=None)
+        legacy["usage"][self.auto._day(self.wall)] = [50, 100]
+        legacy["pots"][0]["last_end"] = self.wall - 5
+        self.path.write_text(json.dumps(legacy))
+        auto = self.make_auto()
+        self.assertIsNone(auto.error)
+        self.assertTrue(auto.status()["paused"])
+        self.assertEqual(auto.state["version"], 2)
+        self.assertEqual([p["used_today_ml"] for p in auto.status()["pots"]], [50, 100])
+        self.assertEqual(auto.state["pots"][0]["last_end"], self.wall - 5)
+        self.assertEqual(json.loads(self.path.read_text())["version"], 2)
+
+    def test_version_one_interrupted_job_is_not_lost(self):
+        legacy = copy.deepcopy(self.auto.state)
+        legacy.update(version=1, paused=False, active={"pump_id": 2})
+        legacy["usage"][self.auto._day(self.wall)] = [0, 50]
+        self.path.write_text(json.dumps(legacy))
+        auto = self.make_auto()
+        self.assertTrue(auto.status()["paused"])
+        self.assertIsNone(auto.status()["pots"][0]["fault"])
+        self.assertIsNotNone(auto.status()["pots"][1]["fault"])
+        self.assertEqual(auto.status()["pots"][1]["used_today_ml"], 50)
 
 
 if __name__ == "__main__": unittest.main()

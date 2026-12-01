@@ -27,7 +27,9 @@
         const hardware = document.getElementById("pumpHardwareStatus");
         if (hardware) hardware.textContent = available ? "Pumpenausgänge bereit" : "Pumpenausgänge nicht verfügbar";
         document.querySelectorAll("[data-pump-test]").forEach(button => {
-            button.disabled = !available || (status?.test_requires_tank !== false && !status?.tank_ok) || status?.active_pump != null;
+            const pump = status?.pumps?.find(p => p.id === Number(button.dataset.pumpTest));
+            button.disabled = !available || (status?.test_requires_tank !== false && !status?.tank_ok)
+                || pump?.state === "running" || pump?.output_available === false;
         });
         document.getElementById("pumpTestMessage").textContent =
             status ? (status.error || status.message) : "Pumpenstatus nicht erreichbar";

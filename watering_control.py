@@ -1,4 +1,4 @@
-"""Soil-driven sequential watering with a durable, conservative water budget."""
+"""Independent soil-driven watering with durable, conservative water budgets."""
 import copy
 import json
 import math
@@ -34,23 +34,38 @@ class WateringController:
         self.clock, self.monotonic, self.writer = clock, monotonic, writer
         self.lock = threading.RLock()
         self.error = None
-        self.state = {"version": 1, "paused": True, "usage": {},
-                      "pots": [empty_pot(), empty_pot()], "active": None}
+        self.state = {"version": 2, "paused": True, "usage": {},
+                      "pots": [empty_pot(), empty_pot()], "active": [None, None]}
         self.counts = [0, 0]
         self.last_sample = None
         self.heartbeat = None
         self.valid = [False, False]
         self.readings = [None, None]
         self.reason = ["Automatik pausiert", "Automatik pausiert"]
-        self.next_id = 1
         try:
             loaded = json.loads(path.read_text())
+            migrated = loaded.get("version") == 1
+            if migrated:
+                # Old journal stores one active pump. Preserve its reservation
+                # and require explicit resume after switching to parallel mode.
+                job = loaded.get("active")
+                loaded["active"] = [None, None]
+                if job is not None:
+                    id = job.get("pump_id")
+                    if type(id) is not int or id not in (1, 2):
+                        raise ValueError("Ungültiger alter Pumpenvorgang")
+                    loaded["active"][id - 1] = job
+                loaded["version"] = 2
+                loaded["paused"] = True
             self._validate_state(loaded)
             self.state = loaded
-            if self.state["active"] is not None:
-                id = self.state["active"]["pump_id"]
-                self.state["pots"][id - 1]["fault"] = "Lauf durch Neustart unterbrochen; Aufbau prüfen"
-                self.state["active"] = None
+            interrupted = False
+            for index, job in enumerate(self.state["active"]):
+                if job is not None:
+                    self.state["pots"][index]["fault"] = "Lauf durch Neustart unterbrochen; Aufbau prüfen"
+                    self.state["active"][index] = None
+                    interrupted = True
+            if interrupted or migrated:
                 self.state["paused"] = True
                 self._save()
         except FileNotFoundError:
@@ -61,7 +76,7 @@ class WateringController:
 
     @staticmethod
     def _validate_state(state):
-        if (state.get("version") != 1 or type(state.get("paused")) is not bool
+        if (state.get("version") != 2 or type(state.get("paused")) is not bool
                 or not isinstance(state.get("usage"), dict)
                 or not isinstance(state.get("pots"), list) or len(state["pots"]) != 2):
             raise ValueError("Ungültiges Zustandsformat")
@@ -84,9 +99,12 @@ class WateringController:
                     or not finite(pending["check_after"])):
                 raise ValueError("Ungültige Reaktionsprüfung")
         active = state.get("active")
-        if active is not None and (not isinstance(active, dict)
-                or type(active.get("pump_id")) is not int or active["pump_id"] not in (1, 2)):
-            raise ValueError("Ungültiger laufender Vorgang")
+        if not isinstance(active, list) or len(active) != 2:
+            raise ValueError("Ungültige laufende Vorgänge")
+        for index, job in enumerate(active):
+            if job is not None and (not isinstance(job, dict)
+                    or type(job.get("pump_id")) is not int or job["pump_id"] != index + 1):
+                raise ValueError("Ungültiger laufender Vorgang")
 
     def _save(self):
         try:
@@ -110,27 +128,40 @@ class WateringController:
                 and 0 <= self.monotonic() - self.heartbeat <= MAX_SENSOR_AGE)
 
     def _finish(self):
-        job = self.state["active"]
-        if job is None or self.pumps.status()["active_pump"] is not None:
-            return
-        last = self.pumps.status().get("last_run")
-        duration = min(job["seconds"], last["duration_seconds"]) if last else 0
-        try:
-            if duration > 0:
-                self.record_event(job["event_id"], job["pump_id"], job["started"],
-                                  duration, job["flow"], "automatic")
-        except Exception as error:
-            self.error = "Bewässerungsverlauf konnte nicht gespeichert werden: " + str(error)
-            self.state["paused"] = True
-            return
-        pot = self.state["pots"][job["pump_id"] - 1]
-        pot["last_end"] = max(pot["last_end"] or 0, self.clock())
-        if not last or last["reason"] != "Laufzeit erreicht":
-            pot["fault"] = (last or {}).get("reason", "Pumpenlauf unterbrochen")
-            pot["pending"] = None
-        self.state["active"] = None
-        self.counts = [0, 0]
-        self._save()
+        outputs = {p["id"]: p for p in self.pumps.status()["pumps"]}
+        changed = False
+        for index, job in enumerate(self.state["active"]):
+            if job is None or outputs[job["pump_id"]]["state"] == "running":
+                continue
+            last = outputs[job["pump_id"]].get("last_run")
+            duration = min(job["seconds"], last["duration_seconds"]) if last else 0
+            try:
+                if duration > 0:
+                    self.record_event(job["event_id"], job["pump_id"], job["started"],
+                                      duration, job["flow"], "automatic")
+            except Exception as error:
+                self.error = "Bewässerungsverlauf konnte nicht gespeichert werden: " + str(error)
+                self.state["paused"] = True
+                self.pumps.stop("Fehler beim Speichern des Verlaufs")
+                return
+            pot = self.state["pots"][index]
+            pot["last_end"] = max(pot["last_end"] or 0, self.clock())
+            if not last or last["reason"] != "Laufzeit erreicht":
+                pot["fault"] = (last or {}).get("reason", "Pumpenlauf unterbrochen")
+                pot["pending"] = None
+            self.state["active"][index] = None
+            self.counts[index] = 0
+            changed = True
+        if changed:
+            self._save()
+
+    def prepare_test(self):
+        """Pause automatic runs, but preserve another already running manual test."""
+        with self.lock:
+            if self.error:
+                raise RuntimeError(self.error)
+            if not self.state["paused"] or any(self.state["active"]):
+                self.pause("Manueller Test; Automatik pausiert")
 
     def pause(self, message="Automatik manuell pausiert"):
         with self.lock:
@@ -179,22 +210,23 @@ class WateringController:
             if self.error:
                 self.pumps.stop(self.error)
                 return
-            job = self.state["active"]
-            if job is not None:
-                if (not self.valid[job["pump_id"] - 1]
-                        or not config["pumps"][job["pump_id"] - 1]["enabled"]):
-                    self.pumps.stop("Bodenwert fehlt oder Topf deaktiviert")
-                    self._finish()
-                return
+            for index, job in enumerate(self.state["active"]):
+                if job is not None and (not self.valid[index]
+                        or not config["pumps"][index]["enabled"]):
+                    self.pumps.stop("Bodenwert fehlt oder Topf deaktiviert", pump_id=index + 1)
+            self._finish()
             if self.state["paused"]:
                 self.reason = ["Automatik pausiert", "Automatik pausiert"]
                 return
             if self.last_sample is not None and mono - self.last_sample < SAMPLE_INTERVAL:
                 return
             self.last_sample = mono
-            for id in (self.next_id, 3 - self.next_id):
+            for id in (1, 2):
                 index = id - 1
                 pump, pot = config["pumps"][index], self.state["pots"][index]
+                if self.state["active"][index] is not None:
+                    self.reason[index] = "Automatische Gabe läuft"
+                    continue
                 if not self.valid[index]:
                     self.counts[index] = 0
                     self.reason[index] = "Bodenwert fehlt oder ist ungültig"
@@ -227,8 +259,12 @@ class WateringController:
                 self.reason[index] = f"Schwelle unterschritten: {self.counts[index]}/{CONFIRMATIONS}"
                 if self.counts[index] < CONFIRMATIONS:
                     continue
-                if self.pumps.status()["active_pump"] is not None:
-                    return
+                output = next(p for p in self.pumps.status()["pumps"] if p["id"] == id)
+                if output["state"] == "running":
+                    continue
+                if not output["output_available"]:
+                    self.reason[index] = output["error"] or "Pumpenausgang nicht verfügbar"
+                    continue
                 seconds = decision["duration_seconds"]
                 # Reserve the full dose durably before energizing hardware.
                 # A run crossing midnight is charged in full on both local dates.
@@ -243,7 +279,7 @@ class WateringController:
                 pot["last_end"] = now + seconds
                 pot["pending"] = {"baseline": moisture[index],
                                   "check_after": now + seconds + pump["pause_minutes"] * 60}
-                self.state["active"] = {"pump_id": id, "event_id": str(uuid.uuid4()),
+                self.state["active"][index] = {"pump_id": id, "event_id": str(uuid.uuid4()),
                                         "started": now, "seconds": seconds,
                                         "flow": pump["calibration_ml"] / pump["calibration_seconds"]}
                 self._save()
@@ -251,12 +287,9 @@ class WateringController:
                     self.pumps.start_automatic(id, seconds, lambda id=id: self._guard(id))
                 except Exception as error:
                     pot["fault"] = "Pumpenstart fehlgeschlagen: " + str(error)
-                    self.state["active"] = None
-                    self.state["paused"] = True
+                    self.state["active"][index] = None
                     self._save()
-                self.next_id = 3 - id
-                self.counts = [0, 0]
-                return
+                self.counts[index] = 0
 
     def status(self):
         with self.lock:
@@ -270,3 +303,4 @@ class WateringController:
                               "moisture_percent": self.readings[i],
                               "reason": p["fault"] or self.reason[i]}
                              for i, p in enumerate(self.state["pots"])]}
+

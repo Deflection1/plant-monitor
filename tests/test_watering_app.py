@@ -95,3 +95,12 @@ class WateringAppTests(unittest.TestCase):
         with self.assertRaises(HTTPException) as error:
             ns["irrigation_automation"]({"action": "bogus"})
         self.assertEqual(error.exception.status_code, 422)
+
+    def test_second_manual_test_preserves_first(self):
+        ns = self.namespace()
+        self.pumps.require_tank = False
+        ns["irrigation_test"]({"pump_id": 1, "seconds": 30})
+        ns["irrigation_test"]({"pump_id": 2, "seconds": 30})
+        self.assertEqual(ns["irrigation_status_read"]()["active_pumps"], [1, 2])
+        ns["irrigation_stop"]()
+        self.assertEqual(self.pumps.status()["active_pumps"], [])

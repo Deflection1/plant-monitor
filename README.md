@@ -534,11 +534,14 @@ Sensorkalibrierung, kein volumetrischer Wassergehalt.
 
 ### Bewässerung und Tank
 
-Geplanter Wasserkreis: Kanister → T-Verteiler → zwei **PPFL-1-12-V-Pumpen**
-→ je ein Netafim NetBow. Versorgung: **Mean Well GST36E12-P1J, 12 V / 3 A**,
+Wasserkreis: Kanister → **zwei separate Ansaugschläuche**, je einer pro
+**PPFL-1-12-V-Pumpe** → je ein Netafim NetBow. Es gibt keinen gemeinsamen
+Ansaugschlauch mit T-Verteiler mehr. Versorgung: **Mean Well GST36E12-P1J, 12 V / 3 A**,
 je Pumpe eine Sicherung und ein MOSFET-Modul, Elektronik ausserhalb des Schranks.
 Der Pi schaltet Pumpe 1 an BCM17 / Pin 11 (Grün) und Pumpe 2 an
-BCM27 / Pin 13 (Blau). Beide Pumpen laufen ausschliesslich nacheinander.
+BCM27 / Pin 13 (Blau). **Beide Pumpen dürfen gleichzeitig laufen.**
+Jede Pumpe hat einen eigenen Vorgang, ein eigenes Zeitlimit und eine
+eigene Fehlerabschaltung; „Beide Pumpen stoppen“ bleibt gemeinsam.
 
 Das ausgewählte MOSFET-Modul ist der **Purecrea-Treiber mit AOD4184**,
 Bastelgarage **Artikel 420985**: Steuereingang 3,3–5 V, Lastversorgung
@@ -608,8 +611,9 @@ sie ebenfalls. Nach Prüfung bei Bedarf erneut starten.
 
 Die Software liest den ADS1115 unabhängig vom Umgebungssensor ungefähr alle
 fünf Sekunden. Erst **drei aufeinanderfolgende gültige Messungen unter der
-Schwelle** lösen eine Gabe aus. Beide Pumpen laufen nacheinander; nach
-jedem Vorgang gilt die gespeicherte Einziehpause. Neue automatische
+Schwelle** lösen eine Gabe aus. Beide Pumpen entscheiden unabhängig;
+wenn beide Töpfe Wasser benötigen, laufen sie gleichzeitig. Nach
+jedem Vorgang gilt die Einziehpause nur für den zugehörigen Topf. Neue automatische
 Pumpenläufe sind auf die konfigurierte Laufzeitgrenze, absolut 600 Sekunden,
 begrenzt. Ein eigener Pumpen-Watchdog stoppt bei Zeitablauf oder wenn über
 15 Sekunden kein gültiger Automatik-Datenstand mehr vorliegt.
@@ -640,6 +644,15 @@ Bei beschädigter Zustandsdatei oder Speicherfehlern bleibt die Ausgabe
 gesperrt. Die Zustandsdatei nicht löschen, um eine Sperre zu umgehen.
 Eine zuvor gestartete, fehlerfreie Automatik kann nach einem geordneten
 Neustart und erneuter Messbestätigung weiterarbeiten.
+
+Beim Wechsel vom bisherigen seriellen Betrieb auf parallele Pumpen wird
+die Zustandsdatei automatisch auf Version 2 umgestellt. Verbrauch und
+Einziehpausen bleiben erhalten; die Automatik wird dabei einmal pausiert.
+Nach dem Update ausdrücklich erneut starten. Ein Sensor- oder
+Pumpenfehler stoppt und sperrt nur den zugehörigen Topf. Gemeinsame
+Systemfehler wie ein nicht speicherbares Tagesbudget stoppen beide.
+Nach dem Schlauchumbau die Fördermenge einmal bei gleichzeitig laufenden
+Pumpen prüfen; die gespeicherten 50 ml / 30 Sekunden je Pumpe bleiben vorerst erhalten.
 
 Die Historie zeigt Tagesmengen und einen 7-Tage-Verlauf in `Europe/Zurich`.
 Abgeschlossene und kontrolliert unterbrochene automatische Läufe werden
@@ -694,7 +707,8 @@ Schwimmer hoch- und herunterbewegen. `tank_state` muss zwischen `ok` und `empty`
 12 V versorgen nur die Lastanschlüsse der MOSFET-Module, niemals einen Pi-GPIO.
 Die Pumpen bleiben bei Software-Initialisierung aus. Unter **Bewässerung**
 startet „Pumpe 30 Sekunden testen“ einen echten Lauf. „Beide Pumpen stoppen“
-schaltet beide Ausgänge ab. Es läuft höchstens eine Pumpe gleichzeitig.
+schaltet beide Ausgänge ab. Beide Testläufe dürfen gleichzeitig laufen;
+ein zweiter Start derselben bereits laufenden Pumpe wird abgelehnt.
 Ein eigener Hintergrundthread überwacht alle 100 ms die Testzeit.
 Die Tankprüfung ist für manuelle Tests vorläufig deaktiviert; der WLSW1
 bleibt als Statusanzeige aktiv. Mit der Service-Umgebungsvariable
@@ -855,7 +869,7 @@ curl http://127.0.0.1:8000/api/irrigation/status
 | `lamp_profiles.py` | Getrennte Lampenprofile |
 | `gp8600.py`, `lamp_control.py`, `lamp_dac_test.py` | DAC-Treiber, Lampencontroller und Ausgangstest |
 | `irrigation.py`, `fan_control.py` | Einstellungen und Entscheidungsvorschau; keine Automatik-Ausgabe |
-| `pump_control.py` | Getrennte GPIO-Ausgänge, Laufzeit-/Daten-Watchdog, manuelle Tests und gemeinsame Pumpensperre |
+| `pump_control.py` | Unabhängige GPIO-Ausgänge, parallele Vorgänge, Laufzeit-/Daten-Watchdog und gemeinsamer Stopp |
 | `watering_control.py` | Bodenfeuchte-Automatik, Tagesbudget, Einziehpause, Reaktionsprüfung und Wiederanlauf |
 | `tank_switch.py` | WLSW1-Eingang, Entprellung und Tankdiagnose |
 | `soil_sensor.py` | ADS1115-Auslesung, Messwertcache und CLI-Test |
