@@ -571,14 +571,14 @@ Pumpdauer (s) = gewünschte Menge / Fördermenge
 ```
 
 Die Kalibrierung speichert **gemessene ml und Sekunden pro Pumpe**.
-Für **Pumpe 1 sind 50 ml in 30 Sekunden** hinterlegt
+Für **beide Pumpen sind jeweils 50 ml in 30 Sekunden** hinterlegt
 (1,67 ml/s bzw. 100 ml/min, Messung vom 01.12.2026).
 Neue Konfigurationen verwenden diese Werte. Bei vorhandenen Einstellungen
-wird eine vollständig leere Kalibrierung von Pumpe 1 beim Laden ergänzt,
+wird eine vollständig leere Kalibrierung je Pumpe beim Laden ergänzt,
 sofern sie mit der gespeicherten Dosiermenge und Laufzeitgrenze vereinbar ist.
 Vorhandene Kalibrierungen und alle übrigen Einstellungen bleiben erhalten.
 Die Ergänzung wird beim nächsten Speichern der Einstellungen mitgespeichert.
-Pumpe 2 bleibt ohne Vorgabe und muss separat gemessen werden.
+Beide Pumpen wurden separat mit je 50 ml in 30 Sekunden gemessen.
 Die Fördermenge wird nicht automatisch gemessen; den manuellen Testlauf
 startet der Benutzer. Unvollständige Kalibrierung
 und eine Dosierdauer oberhalb der Laufzeitgrenze werden abgelehnt.

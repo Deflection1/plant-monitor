@@ -6,8 +6,8 @@ def pump_defaults(index):
     return {"id": index, "name": f"Pumpe Topf {index}", "enabled": False,
             "threshold_percent": None, "dose_ml": None, "pause_minutes": 30,
             "daily_limit_ml": None, "max_run_seconds": 60,
-            "calibration_ml": 50 if index == 1 else None,
-            "calibration_seconds": 30 if index == 1 else None}
+            "calibration_ml": 50,
+            "calibration_seconds": 30}
 
 
 def default_irrigation_config():
@@ -66,19 +66,17 @@ def validate_irrigation_config(payload):
 
 
 def initialize_pump_calibration(payload):
-    """Fill only an empty pump-1 calibration, preserving saved configuration."""
+    """Fill empty calibrations independently, preserving saved settings."""
     config = validate_irrigation_config(payload)
-    pump = config["pumps"][0]
-    if pump["calibration_ml"] is None and pump["calibration_seconds"] is None:
-        candidate = {**config, "pumps": [
-            {**pump, "calibration_ml": 50, "calibration_seconds": 30},
-            dict(config["pumps"][1])
-        ]}
-        try:
-            return validate_irrigation_config(candidate)
-        except ValueError:
-            # Preserve a saved dose/limit combination that cannot use this rate.
-            return config
+    for index, pump in enumerate(config["pumps"]):
+        if pump["calibration_ml"] is None and pump["calibration_seconds"] is None:
+            pumps = [dict(p) for p in config["pumps"]]
+            pumps[index].update(calibration_ml=50, calibration_seconds=30)
+            try:
+                config = validate_irrigation_config({**config, "pumps": pumps})
+            except ValueError:
+                # Preserve a saved dose/limit combination that cannot use this rate.
+                continue
     return config
 
 
