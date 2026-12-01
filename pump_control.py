@@ -41,11 +41,11 @@ class PumpController:
                                            name="pump-test-watchdog")
             self.thread.start()
 
-    def start(self, id, seconds=5):
+    def start(self, id, seconds=30):
         if type(id) is not int or id not in PINS:
             raise ValueError("Pumpe 1 oder 2 erwartet")
-        if type(seconds) not in (int, float) or not 1 <= seconds <= 10:
-            raise ValueError("Testdauer muss 1 bis 10 Sekunden betragen")
+        if type(seconds) not in (int, float) or not 1 <= seconds <= 30:
+            raise ValueError("Testdauer muss 1 bis 30 Sekunden betragen")
         with self.lock:
             if self.closed or len(self.outputs) != 2 or self.error:
                 raise RuntimeError("Pumpenausgänge nicht verfügbar")

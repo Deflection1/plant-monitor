@@ -631,7 +631,7 @@ Schwimmer hoch- und herunterbewegen. `tank_state` muss zwischen `ok` und `empty`
 
 12 V versorgen nur die Lastanschlüsse der MOSFET-Module, niemals einen Pi-GPIO.
 Die Pumpen bleiben bei Software-Initialisierung aus. Unter **Bewässerung**
-startet „Pumpe 5 Sekunden testen“ einen echten Lauf. „Beide Pumpen stoppen“
+startet „Pumpe 30 Sekunden testen“ einen echten Lauf. „Beide Pumpen stoppen“
 schaltet beide Ausgänge ab. Es läuft höchstens eine Pumpe gleichzeitig.
 Ein eigener Hintergrundthread überwacht alle 100 ms die Testzeit.
 Die Tankprüfung ist für manuelle Tests vorläufig deaktiviert; der WLSW1
@@ -653,11 +653,13 @@ Die GPIO-Verfügbarkeit bestätigt keine angeschlossene Pumpe.
 Ein 10-kΩ-Pulldown zwischen jedem TRIG/PWM und GND hält den Eingang auch
 bei freigegebenem GPIO definiert auf LOW, sofern kein solcher Widerstand
 im Modul vorhanden ist. Ein kurzer 5-Sekunden-Funktionstest ist auch ohne Wasser vorgesehen.
-Für Fördermengenmessungen den Schlauch mit Wasser füllen und den
-Ausgangsschlauch in einen Auffangbehälter legen.
+Für die 30-Sekunden-Fördermengenmessung den Schlauch zuerst mit Wasser
+füllen, dann einen neuen Lauf vollständig in einem Messgefäss auffangen.
+Pro Pumpe die aufgefangenen ml zusammen mit **30 Sekunden** in der
+Pumpenkalibrierung eintragen. Entlüften und Befüllen zählen nicht zur Messung.
 
-`POST /api/irrigation/test` akzeptiert `{"pump_id":1,"seconds":5}`
-(Pumpe 1 oder 2, 1–10 Sekunden). `POST /api/irrigation/stop` stoppt beide.
+`POST /api/irrigation/test` akzeptiert `{"pump_id":1,"seconds":30}`
+(Pumpe 1 oder 2, 1–30 Sekunden; Standard 30 Sekunden). `POST /api/irrigation/stop` stoppt beide.
 Tests werden noch nicht als dosierte Bewässerung in der Historie erfasst.
 Die Automatik bleibt eine Entscheidungsvorschau.
 

@@ -85,7 +85,7 @@
     }
     document.querySelectorAll("[data-pump-test]").forEach(button => {
         button.addEventListener("click", () => command("/api/irrigation/test",
-            {pump_id: Number(button.dataset.pumpTest), seconds: 5}));
+            {pump_id: Number(button.dataset.pumpTest), seconds: 30}));
     });
     document.getElementById("pumpStop").addEventListener("click",
         () => command("/api/irrigation/stop", {}));

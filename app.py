@@ -1038,7 +1038,7 @@ def irrigation_status_read():
 @app.post("/api/irrigation/test")
 def irrigation_test(payload: dict = Body(...)):
     try:
-        return PUMP_CONTROLLER.start(payload.get("pump_id"), payload.get("seconds", 5))
+        return PUMP_CONTROLLER.start(payload.get("pump_id"), payload.get("seconds", 30))
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     except RuntimeError as error:

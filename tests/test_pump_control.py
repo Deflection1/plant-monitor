@@ -61,8 +61,30 @@ class PumpTests(unittest.TestCase):
         self.controller.check()
         self.assertFalse(self.controller.outputs[1].value)
 
+    def test_thirty_second_default_and_deadline(self):
+        self.controller.start(1)
+        self.now = 29.9
+        self.controller.check()
+        self.assertTrue(self.controller.outputs[1].value)
+        self.now = 30
+        self.controller.check()
+        self.assertFalse(self.controller.outputs[1].value)
+        self.assertIsNone(self.controller.active)
+
+    def test_thirty_seconds_with_tank_bypassed(self):
+        self.controller.close()
+        self.controller = PumpController(self.tank, Output, lambda: self.now,
+                                         require_tank=False)
+        self.controller.initialize()
+        self.tank.ok = False
+        self.controller.start(2, 30)
+        with self.assertRaises(RuntimeError): self.controller.start(1, 30)
+        self.now = 30
+        self.controller.check()
+        self.assertFalse(self.controller.outputs[2].value)
+
     def test_validation(self):
-        for id, seconds in [(True, 5), (3, 5), (1, 0), (1, 11), (1, float("nan"))]:
+        for id, seconds in [(True, 5), (3, 5), (1, 0), (1, 31), (1, float("nan"))]:
             with self.assertRaises(ValueError): self.controller.start(id, seconds)
     def test_stop_and_shutdown(self):
         self.controller.start(1)
