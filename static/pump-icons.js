@@ -1,23 +1,7 @@
-// Pump status, decorative preview and bounded manual tests.
+// Live pump status and bounded manual tests.
 (() => {
     const symbols = [1, 2].map(id => document.getElementById("pumpSymbol" + id));
     if (symbols.some(symbol => !symbol)) return;
-
-    document.querySelectorAll("[data-pump-preview]").forEach(button => {
-        button.addEventListener("click", () => {
-            const id = Number(button.dataset.pumpPreview);
-            const symbol = symbols[id - 1];
-            const note = document.getElementById("pumpPreviewNote" + id);
-            symbol.dataset.preview = "true";
-            button.disabled = true;
-            note.textContent = "Animationsvorschau · keine Pumpenansteuerung";
-            setTimeout(() => {
-                symbol.dataset.preview = "false";
-                button.disabled = false;
-                note.textContent = "Symbolvorschau ohne Pumpenansteuerung";
-            }, 3600);
-        });
-    });
 
     function render(status) {
         if (window.renderTankStatus) window.renderTankStatus(status);
