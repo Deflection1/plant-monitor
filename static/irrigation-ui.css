@@ -116,3 +116,40 @@ html[data-theme="osrs"] #irrigationControlSection :is(.watering-console, .wateri
     #irrigationControlSection .watering-pot-heading { flex-wrap: wrap; gap: 10px; }
     #irrigationControlSection .watering-history-heading { flex-wrap: wrap; gap: 8px; }
 }
+
+/* Optional names stay below the watering rules, away from everyday controls. */
+#irrigationControlSection .watering-name-settings {
+    margin: 8px 0 18px; padding: 10px 0;
+    border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+}
+#irrigationControlSection .watering-name-settings > summary {
+    padding: 6px 0; color: var(--muted); font-size: .8rem; cursor: pointer;
+}
+#irrigationControlSection .watering-name-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px; padding-top: 14px;
+}
+#irrigationControlSection .watering-name-grid label {
+    min-width: 0; color: var(--muted); font-size: .78rem;
+}
+#irrigationControlSection .watering-name-grid input {
+    display: block; width: 100%; min-height: 42px; padding: 10px 12px;
+    color: var(--text); background: var(--panel-light, var(--panel));
+    border: 1px solid var(--border); border-radius: 8px;
+    font: inherit; box-sizing: border-box;
+}
+#irrigationControlSection .watering-name-grid input:focus-visible {
+    outline: 2px solid var(--watering-accent); outline-offset: 2px;
+}
+html[data-theme="windows-2000"] #irrigationControlSection .watering-name-grid input {
+    background: white; border: 2px inset; border-radius: 0;
+}
+html[data-theme="windows-xp"] #irrigationControlSection .watering-name-grid input {
+    background: white; border-color: #7f9db9; border-radius: 3px;
+}
+html[data-theme="osrs"] #irrigationControlSection .watering-name-grid input {
+    border-radius: 1px; box-shadow: var(--sunken);
+}
+@media (max-width: 760px) {
+    #irrigationControlSection .watering-name-grid { grid-template-columns: 1fr; }
+}

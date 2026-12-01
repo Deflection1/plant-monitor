@@ -30,7 +30,7 @@
 <script src="/static/theme.js?v=watering-chart-1"></script>
 <script src="/static/layout-choice.js?v=1"></script>
 <link rel="stylesheet" href="/static/photo-gallery.css?v=1">
-<link rel="stylesheet" href="/static/irrigation-ui.css?v=watering-chart-1">
+<link rel="stylesheet" href="/static/irrigation-ui.css?v=names-2">
 </head>
 
 
@@ -1225,12 +1225,7 @@
             <summary>Bewässerung einrichten</summary>
             <form id="irrigationForm">
                 <fieldset id="irrigationFields" disabled>
-                    <legend class="camera-meta">Bezeichnungen</legend>
-                    <div class="lamp-config-grid">
-                        <label>Tank<input id="irrigationTankInput" maxlength="40" required value="Wassertank"></label>
-                        <label>Pumpe für Topf 1<input id="irrigationPumpInput1" maxlength="40" required value="Pumpe Topf 1"></label>
-                        <label>Pumpe für Topf 2<input id="irrigationPumpInput2" maxlength="40" required value="Pumpe Topf 2"></label>
-                    </div>
+                    <legend class="watering-sr-only">Bewässerungseinstellungen</legend>
 <section class="lamp-config-card"><h3>Topf 1 · Bewässerung</h3>
 <label class="lamp-toggle-row"><input type="checkbox" id="waterEnabled1">Automatik für diesen Topf freigeben</label>
 <div class="lamp-config-grid">
@@ -1253,6 +1248,14 @@
 <label>Bei Kalibrierung aufgefangene Menge (ml)<input type="number" id="water_calibration_ml_2" min="0.1" max="10000" step="0.1" placeholder="Noch nicht festgelegt"></label>
 <label>Zugehörige gemessene Laufzeit (Sekunden)<input type="number" id="water_calibration_seconds_2" min="1" max="600" step="0.1" placeholder="Noch nicht festgelegt"></label>
 </div></details><p class="camera-meta" id="waterSummary2" aria-live="polite">Kalibrierung ausstehend</p></section>
+<details class="watering-name-settings">
+    <summary>Bezeichnungen ändern</summary>
+    <div class="watering-name-grid">
+        <label>Tank<input type="text" id="irrigationTankInput" maxlength="40" required value="Wassertank"></label>
+        <label>Pumpe für Topf 1<input type="text" id="irrigationPumpInput1" maxlength="40" required value="Pumpe Topf 1"></label>
+        <label>Pumpe für Topf 2<input type="text" id="irrigationPumpInput2" maxlength="40" required value="Pumpe Topf 2"></label>
+    </div>
+</details>
 <p class="camera-meta">Die Bodenfeuchte wird weiter unten unter „Bodenfeuchte kalibrieren &amp; Topfnamen“ mit Trocken- und Nassreferenz kalibriert. Die Prozentwerte sind relativ. Für die Pumpenkalibrierung werden eine tatsächlich gemessene Wassermenge und deren Laufzeit eingetragen; dieser Bildschirm startet keine Pumpe.</p>
 <p class="camera-meta">Regel: Unterhalb der Schwelle eine Einzelgabe abgeben, die Einziehpause abwarten und dann erneut messen. Nach dem Speichern die Automatik ausdrücklich starten.</p>
                     <div class="button-row"><button class="primary" type="submit">Einstellungen speichern</button></div>
