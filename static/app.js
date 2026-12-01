@@ -2056,6 +2056,7 @@ function setupIrrigation() {
             });
             updateWaterSummary(pump.id);
         });
+        window.dispatchEvent(new CustomEvent("plant:irrigation-config", {detail: config}));
     }
 
     async function load() {

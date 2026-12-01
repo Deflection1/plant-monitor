@@ -1,0 +1,114 @@
+/* Shared, scoped irrigation layout. Colours follow the selected theme. */
+#irrigationControlSection {
+    --watering-accent: var(--green-light, #8ce2be);
+    --watering-surface: color-mix(in srgb, var(--panel, #173a37) 92%, var(--text, white) 8%);
+}
+#irrigationControlSection :is(.watering-console, .watering-history) {
+    display: block; min-width: 0; margin: 24px 0 0; padding: 24px;
+    border: 1px solid var(--border); border-radius: 18px;
+    background: color-mix(in srgb, var(--panel) 75%, transparent);
+    color: var(--text);
+}
+#irrigationControlSection :is(.watering-console-heading, .watering-history-heading, .watering-toolbar, .watering-pot-heading) {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+#irrigationControlSection :is(.watering-console-heading, .watering-history-heading) { margin-bottom: 20px; }
+#irrigationControlSection :is(.watering-console h3, .watering-history h3) {
+    margin: 0; padding: 0; border: 0; font-size: 1.15rem; line-height: 1.35;
+}
+#irrigationControlSection .watering-eyebrow {
+    display: block; margin: 0 0 5px; color: var(--muted); font-size: .66rem;
+    letter-spacing: .12em; line-height: 1.4; font-weight: 600;
+}
+#irrigationControlSection :is(.watering-state, .watering-badge) {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    flex-shrink: 0; padding: 6px 10px; border: 1px solid var(--border);
+    border-radius: 999px; color: var(--muted); font-size: .75rem; line-height: 1.4;
+    background: var(--watering-surface);
+}
+#irrigationControlSection :is(.watering-state, .watering-badge)::before {
+    content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+}
+#irrigationControlSection .watering-state[data-state="active"],
+#irrigationControlSection .watering-pot-status[data-state="running"] .watering-badge { color: var(--watering-accent); }
+#irrigationControlSection .watering-state[data-state="error"],
+#irrigationControlSection .watering-pot-status[data-state="error"] .watering-badge { color: var(--watering-error, #f2ae97); }
+#irrigationControlSection .watering-toolbar { flex-wrap: wrap; margin-bottom: 20px; }
+#irrigationControlSection .watering-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+#irrigationControlSection .watering-actions button { margin: 0; min-height: 42px; font-size: .85rem; }
+#irrigationControlSection .watering-secondary { background: transparent; box-shadow: none; }
+#irrigationControlSection .watering-tank-note {
+    color: var(--muted); font-size: .75rem; border-left: 2px solid var(--border); padding-left: 10px;
+}
+#irrigationControlSection :is(.watering-notice, .watering-feedback) {
+    display: block; margin: 0 0 18px; font-size: .8rem; line-height: 1.6;
+    color: var(--muted); padding: 12px 14px; border-radius: 10px;
+    background: var(--watering-surface);
+}
+#irrigationControlSection .watering-error { color: var(--watering-error, #f2ae97); }
+#irrigationControlSection .watering-feedback { padding: 0; background: none; color: var(--watering-accent); }
+#irrigationControlSection .watering-pot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+#irrigationControlSection .watering-pot-status {
+    min-width: 0; padding: 20px; border-radius: 14px; border: 1px solid var(--border);
+    background: var(--watering-surface);
+}
+#irrigationControlSection .watering-pot-heading { align-items: flex-start; margin-bottom: 20px; }
+#irrigationControlSection .watering-pot-heading h4 { margin: 3px 0 0; font-size: .95rem; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+#irrigationControlSection .watering-badge { padding: 4px 8px; font-size: .65rem; background: transparent; }
+#irrigationControlSection .watering-metrics { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 16px; margin-bottom: 18px; }
+#irrigationControlSection .watering-label { display: block; color: var(--muted); font-size: .72rem; line-height: 1.5; margin-bottom: 6px; }
+#irrigationControlSection .watering-metrics strong { display: block; font-size: 1.65rem; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
+#irrigationControlSection .watering-metrics .watering-budget { font-size: 1.05rem; margin-top: 10px; overflow-wrap: anywhere; }
+#irrigationControlSection .watering-metrics small,
+#irrigationControlSection .watering-totals small { color: var(--muted); font-size: .75rem; font-weight: 400; }
+#irrigationControlSection .watering-metrics progress { display: block; width: 100%; height: 5px; margin: 10px 0 0; border: 0; border-radius: 4px; accent-color: var(--watering-accent); }
+#irrigationControlSection .watering-metrics progress::-webkit-progress-bar { background: color-mix(in srgb, var(--muted) 20%, transparent); border-radius: 4px; }
+#irrigationControlSection .watering-metrics progress::-webkit-progress-value { background: var(--watering-accent); border-radius: 4px; }
+#irrigationControlSection :is(.watering-settings, .watering-reason, .watering-caption) {
+    display: block; margin: 0; min-height: 0; color: var(--muted);
+    font-size: .75rem; line-height: 1.6; overflow-wrap: anywhere;
+}
+#irrigationControlSection .watering-settings { border-top: 1px solid var(--border); padding-top: 14px; }
+#irrigationControlSection .watering-reason { margin-top: 8px; color: var(--text); }
+#irrigationControlSection .watering-reset { display: block; margin-top: 14px; font-size: .75rem; padding: 8px 12px; }
+#irrigationControlSection .watering-pot-status > .watering-caption { margin-top: 10px; }
+#irrigationControlSection .watering-help { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 10px; }
+#irrigationControlSection :is(.watering-help, .watering-history-details) > summary { color: var(--muted); cursor: pointer; padding: 8px 0; font-size: .78rem; }
+#irrigationControlSection .watering-help p { display: block; margin: 8px 0; color: var(--muted); font-size: .78rem; line-height: 1.7; }
+#irrigationControlSection .watering-setup { margin-top: 20px; }
+#irrigationControlSection .watering-setup .camera-meta { display: block; min-height: 0; line-height: 1.65; margin: 12px 0; }
+#irrigationControlSection .watering-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin: 0 0 16px; }
+#irrigationControlSection .watering-totals > div { min-width: 0; border-left: 2px solid var(--border); padding-left: 14px; }
+#irrigationControlSection .watering-totals strong { display: block; font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#irrigationControlSection .watering-empty { display: block; border-top: 1px solid var(--border); margin-top: 16px; padding-top: 16px; color: var(--muted); font-size: .78rem; line-height: 1.65; }
+#irrigationControlSection .watering-history-details { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 8px; }
+#irrigationControlSection .watering-table-wrap { overflow-x: auto; }
+#irrigationControlSection .watering-table-wrap table { width: 100%; border-collapse: collapse; color: var(--text); font-size: .78rem; font-variant-numeric: tabular-nums; }
+#irrigationControlSection .watering-table-wrap :is(th, td) { padding: 11px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+#irrigationControlSection .watering-table-wrap :is(th, td):first-child { text-align: left; padding-left: 0; }
+#irrigationControlSection .watering-table-wrap th { font-weight: 500; color: var(--muted); }
+#irrigationControlSection .watering-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#irrigationControlSection [hidden] { display: none !important; }
+html[data-theme="botanical"] #irrigationControlSection { --watering-accent: #3d6949; --watering-error: #a43b24; }
+html[data-theme="windows-xp"] #irrigationControlSection { --watering-accent: #1769c2; --watering-error: #a72820; }
+html[data-theme="windows-2000"] #irrigationControlSection { --watering-accent: #008000; --watering-error: #800000; }
+html[data-theme="osrs"] #irrigationControlSection { --watering-accent: #d6bd59; --watering-error: #f0a075; }
+html[data-theme="windows-2000"] #irrigationControlSection :is(.watering-console, .watering-history, .watering-pot-status) { border-radius: 0; background: var(--panel); box-shadow: var(--raised); }
+html[data-theme="windows-2000"] #irrigationControlSection :is(.watering-state, .watering-badge, .watering-notice) { border-radius: 0; }
+html[data-theme="windows-xp"] #irrigationControlSection :is(.watering-console, .watering-history, .watering-pot-status) { border-radius: 5px; background: #f8f7ef; }
+html[data-theme="osrs"] #irrigationControlSection :is(.watering-console, .watering-history, .watering-pot-status) { border-radius: 2px; box-shadow: var(--sunken); }
+@media (max-width: 760px) {
+    #irrigationControlSection :is(.watering-console, .watering-history) { padding: 18px; }
+    #irrigationControlSection .watering-pot-grid { grid-template-columns: 1fr; }
+    #irrigationControlSection .watering-console-heading { align-items: flex-start; }
+    #irrigationControlSection .watering-pot-status { padding: 16px; }
+    #irrigationControlSection .watering-console h3 { font-size: 1rem; }
+}
+@media (max-width: 420px) {
+    #irrigationControlSection :is(.watering-console, .watering-history) { padding: 14px; }
+    #irrigationControlSection .watering-console-heading { flex-wrap: wrap; gap: 10px; }
+    #irrigationControlSection .watering-actions { width: 100%; }
+    #irrigationControlSection .watering-actions button { flex: 1; padding: 10px; }
+    #irrigationControlSection .watering-pot-heading { flex-wrap: wrap; gap: 10px; }
+    #irrigationControlSection .watering-history-heading { flex-wrap: wrap; gap: 8px; }
+}

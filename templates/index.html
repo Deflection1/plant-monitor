@@ -30,6 +30,7 @@
 <script src="/static/theme.js?v=osrs-1"></script>
 <script src="/static/layout-choice.js?v=1"></script>
 <link rel="stylesheet" href="/static/photo-gallery.css?v=1">
+<link rel="stylesheet" href="/static/irrigation-ui.css?v=1">
 </head>
 
 
@@ -1180,7 +1181,42 @@
             </article>
         </div>
         <button type="button" id="pumpStop">Beide Pumpen stoppen</button><p class="camera-meta" id="pumpTestMessage" role="status" aria-live="polite"></p><p class="camera-meta" id="irrigationUnavailable">Manuelle Tests: jede Pumpe für 30 Sekunden; beide dürfen gleichzeitig laufen. Tankprüfung für diese Tests vorläufig deaktiviert. Manuelle Tests pausieren die Automatik.</p>
-        <details class="lamp-config">
+        <section class="watering-console" aria-labelledby="wateringAutomationHeading">
+    <header class="watering-console-heading">
+        <div><p class="watering-eyebrow">BODENFEUCHTE-STEUERUNG</p><h3 id="wateringAutomationHeading">Bewässerungsautomatik</h3></div>
+        <span id="automationState" class="watering-state" data-state="unknown" role="status">Status wird geladen …</span>
+    </header>
+    <div class="watering-toolbar">
+        <div class="watering-actions"><button type="button" class="primary" id="automationResume" disabled>Automatik starten</button><button type="button" id="automationPause" hidden>Automatik pausieren</button><button type="button" class="watering-secondary" id="automationSetupButton">Einstellungen</button></div>
+        <span class="watering-tank-note">Tankprüfung aus</span>
+    </div>
+    <p id="automationSetupNote" class="watering-notice">Einstellungen werden geladen …</p>
+    <p id="automationError" class="watering-notice watering-error" role="alert" hidden></p>
+    <p id="automationMessage" class="watering-feedback" role="status" aria-live="polite" hidden></p>
+    <div class="watering-pot-grid"><article class="watering-pot-status" id="automationCard1" data-state="paused">
+    <div class="watering-pot-heading"><h4 id="automationName1">Topf 1</h4><span class="watering-badge" id="automationBadge1">Pausiert</span></div>
+    <div class="watering-metrics">
+        <div><span class="watering-label">Bodenfeuchte</span><strong><span id="automationMoisture1">—</span><small> %</small></strong></div>
+        <div><span class="watering-label">Tagesbudget</span><strong class="watering-budget" id="automationBudget1">— ml</strong><progress id="automationBudgetBar1" max="1" value="0" aria-label="Verwendetes Tagesbudget Topf 1" hidden></progress></div>
+    </div>
+    <p class="watering-settings" id="automationSettings1">Einrichtung wird geladen …</p>
+    <p class="watering-reason" id="automationPot1" role="status"></p>
+    <p class="watering-caption" id="automationResetNote1" hidden>Zum Aufheben der Sperre zuerst die Automatik pausieren.</p>
+    <button type="button" class="watering-reset" id="automationReset1" hidden disabled>Sperre nach Prüfung aufheben</button>
+</article><article class="watering-pot-status" id="automationCard2" data-state="paused">
+    <div class="watering-pot-heading"><h4 id="automationName2">Topf 2</h4><span class="watering-badge" id="automationBadge2">Pausiert</span></div>
+    <div class="watering-metrics">
+        <div><span class="watering-label">Bodenfeuchte</span><strong><span id="automationMoisture2">—</span><small> %</small></strong></div>
+        <div><span class="watering-label">Tagesbudget</span><strong class="watering-budget" id="automationBudget2">— ml</strong><progress id="automationBudgetBar2" max="1" value="0" aria-label="Verwendetes Tagesbudget Topf 2" hidden></progress></div>
+    </div>
+    <p class="watering-settings" id="automationSettings2">Einrichtung wird geladen …</p>
+    <p class="watering-reason" id="automationPot2" role="status"></p>
+    <p class="watering-caption" id="automationResetNote2" hidden>Zum Aufheben der Sperre zuerst die Automatik pausieren.</p>
+    <button type="button" class="watering-reset" id="automationReset2" hidden disabled>Sperre nach Prüfung aufheben</button>
+</article></div>
+    <details class="watering-help"><summary>Regeln &amp; Sicherheit</summary><p>Start nach drei Messungen unter der Schwelle. Jede Pumpe hat ihre eigene Gabe, Einziehpause und Tagesgrenze; beide können gleichzeitig laufen.</p><p>Fehlende Bodenwerte stoppen die jeweilige Pumpe. Nach drei Gaben ohne mindestens 2 Prozentpunkte Feuchteanstieg wird der Topf gesperrt. Ein leerer Tank wird nicht sicher erkannt.</p><p>Das Tagesbudget reserviert volle Gaben und bleibt bei Abbrüchen erhalten. Die Mengen im Verlauf werden aus der tatsächlichen Laufzeit geschätzt. Manuelle Tests pausieren die Automatik.</p></details>
+</section>
+        <details class="lamp-config watering-setup" id="irrigationSetup">
             <summary>Bewässerung einrichten</summary>
             <form id="irrigationForm">
                 <fieldset id="irrigationFields" disabled>
@@ -1213,32 +1249,20 @@
 <label>Zugehörige gemessene Laufzeit (Sekunden)<input type="number" id="water_calibration_seconds_2" min="1" max="600" step="0.1" placeholder="Noch nicht festgelegt"></label>
 </div></details><p class="camera-meta" id="waterSummary2" aria-live="polite">Kalibrierung ausstehend</p></section>
 <p class="camera-meta">Die Bodenfeuchte wird weiter unten unter „Bodenfeuchte kalibrieren &amp; Topfnamen“ mit Trocken- und Nassreferenz kalibriert. Die Prozentwerte sind relativ. Für die Pumpenkalibrierung werden eine tatsächlich gemessene Wassermenge und deren Laufzeit eingetragen; dieser Bildschirm startet keine Pumpe.</p>
-<p class="camera-meta">Geplante Regel: Unterhalb der Schwelle eine feste Wassermenge abgeben, Einziehpause abwarten und dann einen neuen Messwert prüfen. Schwelle und Wassermenge werden bewusst nicht vorbelegt.</p>
+<p class="camera-meta">Regel: Unterhalb der Schwelle eine Einzelgabe abgeben, die Einziehpause abwarten und dann erneut messen. Nach dem Speichern die Automatik ausdrücklich starten.</p>
                     <div class="button-row"><button class="primary" type="submit">Einstellungen speichern</button></div>
                 </fieldset>
                 <p id="irrigationMessage" class="camera-meta" role="status" aria-live="polite">Einstellungen werden geladen …</p>
                 <button type="button" id="irrigationRetry" hidden>Erneut laden</button>
             </form>
         </details>
-        <section class="lamp-config-card" aria-label="Bewässerungsautomatik">
-            <h3>Bewässerungsautomatik</h3>
-            <p id="automationState" class="camera-meta" role="status">Status wird geladen …</p>
-            <p class="camera-meta">Keine Tankprüfung. Start erst nach drei Messungen unter der Schwelle. Fehlende Bodenwerte stoppen die Ausgabe. Nach drei Gaben ohne mindestens 2 Prozentpunkte Feuchteanstieg wird der Topf gesperrt.</p>
-            <button type="button" id="automationResume" disabled>Automatik starten</button>
-            <button type="button" id="automationPause">Automatik pausieren</button>
-            <p id="automationMessage" class="camera-meta" role="status" aria-live="polite"></p>
-            <p id="automationPot1" class="camera-meta"></p>
-            <button type="button" id="automationReset1" disabled>Sperre Topf 1 zurücksetzen</button>
-            <p id="automationPot2" class="camera-meta"></p>
-            <button type="button" id="automationReset2" disabled>Sperre Topf 2 zurücksetzen</button>
-        </section>
-        <details class="irrigation-history">
-            <summary>Bewässerungsverlauf</summary>
-            <p class="camera-meta" id="wateringToday">Verlauf wird geladen …</p>
-            <p class="camera-meta" id="wateringLast"></p>
-            <ul class="camera-meta" id="wateringDays"></ul>
-            <p class="camera-meta">Mengen sind aus Laufzeit und Kalibrierung geschätzt. Das Sicherheitsbudget reserviert volle Gaben und kann bei Abbrüchen höher sein. Tests zählen nicht als Topfbewässerung.</p>
-        </details>
+        <section class="watering-history" aria-labelledby="wateringHistoryHeading">
+    <header class="watering-history-heading"><div><p class="watering-eyebrow">HEUTE</p><h3 id="wateringHistoryHeading">Bewässerungsverlauf</h3></div><span class="watering-caption">Geschätzte Wassermenge</span></header>
+    <div class="watering-totals" id="wateringToday"><div><span class="watering-label">Topf 1</span><strong><span id="wateringToday1">—</span><small> ml</small></strong></div><div><span class="watering-label">Topf 2</span><strong><span id="wateringToday2">—</span><small> ml</small></strong></div></div>
+    <p class="watering-caption" id="wateringLast">Verlauf wird geladen …</p>
+    <div class="watering-empty" id="wateringHistoryEmpty" hidden>Dein Verlauf beginnt mit der ersten automatischen Gabe. Pumpentests werden hier nicht mitgezählt.</div>
+    <details class="watering-history-details" id="wateringHistoryDetails" hidden><summary>Letzte 7 Tage</summary><div class="watering-table-wrap"><table><caption class="watering-sr-only">Geschätzte Bewässerungsmengen der letzten sieben Tage</caption><thead><tr><th scope="col">Datum</th><th scope="col">Topf 1</th><th scope="col">Topf 2</th></tr></thead><tbody id="wateringDays"></tbody></table></div></details>
+</section>
     <details class="soil-config">
 
             <summary>Bodenfeuchte kalibrieren &amp; Topfnamen</summary>
@@ -1639,12 +1663,12 @@
 <script src="/static/chart.umd.min.js?v=1"></script>
 
 <script src="/static/dashboard.js?v=1"></script>
-<script src="/static/app.js?v=soil-automation-1"></script>
+<script src="/static/app.js?v=irrigation-cards-2"></script>
 <script src="/static/history-animation.js?v=1"></script>
 
 <script src="/static/overview.js?v=ppfd-overview-1"></script>
 <script src="/static/tank-status.js?v=1"></script>
-<script src="/static/irrigation-automation.js?v=1"></script>
+<script src="/static/irrigation-automation.js?v=cards-2"></script>
 <script src="/static/pump-icons.js?v=parallel-pumps-1"></script>
 <script src="/static/fans.js?v=2"></script>
 <script src="/static/overview-equipment.js?v=soil-automation-1"></script>

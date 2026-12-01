@@ -609,6 +609,13 @@ ohne pauschale Pflanzenvorgaben; es startet nichts mit unvollständigen Werten.
 Pumpentests pausieren die Automatik. „Beide Pumpen stoppen“ stoppt und pausiert
 sie ebenfalls. Nach Prüfung bei Bedarf erneut starten.
 
+Die Automatik steht in einer eigenen Steuerkarte vor der Einrichtung.
+Start und Pause erscheinen passend zum aktuellen Zustand. Pro Topf werden
+Bodenfeuchte, verwendetes/reserviertes Tagesbudget und die hinterlegte Regel
+getrennt angezeigt. Rücksetzknöpfe erscheinen nur bei einer Topfsperre.
+Der Verlauf zeigt heutige Mengen und eine aufklappbare Sieben-Tage-Tabelle;
+ohne Vorgänge wird ein leerer Zustand statt einer Liste mit Nullwerten angezeigt.
+
 Die Software liest den ADS1115 unabhängig vom Umgebungssensor ungefähr alle
 fünf Sekunden. Erst **drei aufeinanderfolgende gültige Messungen unter der
 Schwelle** lösen eine Gabe aus. Beide Pumpen entscheiden unabhängig;
