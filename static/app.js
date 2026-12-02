@@ -433,6 +433,9 @@ function chartOptions(
 
 
             tooltip: {
+                padding: 12,
+                titleFont: {size: 14, weight: "600"},
+                bodyFont: {size: 14},
 
                 callbacks: {
 
@@ -442,9 +445,9 @@ function chartOptions(
                         ) {
 
                             return (
-                                context
-                                .parsed
-                                .y
+                                context.parsed.y.toLocaleString("de-CH", {
+                                    maximumFractionDigits: unit === "mW/cm²" ? 4 : 2
+                                })
 
                                 + " "
 
@@ -468,11 +471,14 @@ function chartOptions(
                     maxTicksLimit: 6,
                     autoSkip: true,
                     maxRotation: 0,
-                    minRotation: 0
+                    minRotation: 0,
+                    font: {size: 13, weight: "500"},
+                    padding: 10
                 },
 
 
                 grid: {
+                    display: false,
 
                     color:
                         window.plantTheme.palette().grid
@@ -481,8 +487,19 @@ function chartOptions(
 
 
             y: {
+                title: {
+                    display: true,
+                    text: unit,
+                    color: window.plantTheme.palette().tick,
+                    font: {size: 13, weight: "600"},
+                    padding: {bottom: 8}
+                },
 
                 ticks: {
+                    font: {size: 13, weight: "500"},
+                    padding: 8,
+                    maxTicksLimit: 6,
+                    precision: unit === "°C" ? 1 : unit === "kPa" ? 2 : unit === "mW/cm²" ? 4 : 0,
 
                     color:
                         window.plantTheme.palette().tick
@@ -536,7 +553,9 @@ function makeChart(
                     backgroundColor:
                         color,
 
-                    borderWidth: 1.5,
+                    borderWidth: 2,
+                    borderCapStyle: "round",
+                    borderJoinStyle: "round",
 
                     pointRadius: 0,
 

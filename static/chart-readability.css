@@ -1,0 +1,25 @@
+/* Shared sizing and contrast for the detailed history in every design. */
+.chart-box .chart-title {
+    height: auto;
+    min-height: 1.4em;
+    margin-bottom: 18px;
+    color: var(--text, #edf6f0);
+    font-size: .95rem;
+    line-height: 1.4;
+}
+.chart-box .chart-canvas {
+    height: 320px;
+    min-height: 320px;
+    max-height: 320px;
+}
+html[data-theme="glass"] .history-charts .chart-box {
+    background: rgba(5, 24, 22, .55);
+    border-color: rgba(213, 230, 221, .16);
+}
+@media (max-width: 600px) {
+    .chart-box .chart-canvas {
+        height: 280px;
+        min-height: 280px;
+        max-height: 280px;
+    }
+}

@@ -18,7 +18,7 @@ function boot(saved,blocked=false){
 const a=boot();assert.equal(a.document.documentElement.dataset.theme,'glass');assert.deepEqual(a.links.map(l=>l.disabled),[false,false,false,true,true,true,true]);
 a.choose('windows-2000');assert.equal(a.stored.get('plant-monitor.design'),'windows-2000');assert.deepEqual(a.links.map(l=>l.disabled),[true,true,true,false,true,true,true]);assert(a.images.every(i=>i.src.includes('/windows-2000/')));assert.equal(a.chart.data.datasets[0].borderColor,'#b02020');assert.deepEqual(a.chart.data.datasets[0].data,[5,9]);assert(a.chart.resized);
 const b=boot(a.stored.get('plant-monitor.design'));assert.equal(b.select.value,'windows-2000');
-a.choose('glass');assert(a.images.every(i=>!i.src.includes('/windows-2000/')));assert.equal(a.chart.data.datasets[0].borderColor,'#67d391');
+a.choose('glass');assert(a.images.every(i=>!i.src.includes('/windows-2000/')));assert.equal(a.chart.data.datasets[0].borderColor,'#f3b78e');
 assert.equal(boot('unexpected').select.value,'glass');
 const blocked=boot('windows-2000',true);assert.equal(blocked.select.value,'glass');blocked.choose('windows-2000');assert.equal(blocked.select.value,'windows-2000');assert(blocked.note.textContent.includes('nicht möglich'));
 a.stored.set('plant-monitor.design','windows-2000');a.windowListeners.storage({key:'plant-monitor.design'});assert.equal(a.select.value,'windows-2000');

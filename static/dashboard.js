@@ -7,12 +7,12 @@
     let hasHistory = false;
     const ranges = {'24h':'24 Stunden', '7d':'7 Tage', '30d':'30 Tage', '1y':'1 Jahr'};
     function options(palette, lightOnly) {
-        const axis = title => ({title: {display: true, text: title, color: palette.tick}, ticks: {color: palette.tick}, grid: {color: palette.grid}});
-        const scales = {x: {ticks: {color: palette.tick, maxTicksLimit: 7, maxRotation: 0}, grid: {color: palette.grid}}, y: axis(lightOnly ? 'Lux (lx)' : 'Temperatur (°C)')};
+        const axis = title => ({title: {display: true, text: title, color: palette.tick, font: {size: 13, weight: '600'}}, ticks: {color: palette.tick, font: {size: 13}, padding: 8, maxTicksLimit: 6}, grid: {color: palette.grid}});
+        const scales = {x: {ticks: {color: palette.tick, font: {size: 13}, padding: 8, maxTicksLimit: 7, maxRotation: 0}, grid: {display: false, color: palette.grid}}, y: axis(lightOnly ? 'Lux (lx)' : 'Temperatur (°C)')};
         if (!lightOnly) scales.yHumidity = {...axis('Feuchtigkeit (%)'), position: 'right', min: 0, max: 100, grid: {drawOnChartArea: false}};
         return {responsive: true, maintainAspectRatio: false, animation: false, interaction: {mode: 'index', intersect: false}, scales,
-            plugins: {legend: {display: !lightOnly, position: 'bottom', labels: {color: palette.tick, boxWidth: 18}},
-                tooltip: {callbacks: {label: context => context.dataset.label + ': ' + text(context.parsed.y, 2)}}}};
+            plugins: {legend: {display: !lightOnly, position: 'bottom', labels: {color: palette.tick, font: {size: 13}, boxWidth: 18}},
+                tooltip: {padding: 12, titleFont: {size: 14}, bodyFont: {size: 14}, callbacks: {label: context => context.dataset.label + ': ' + text(context.parsed.y, 2)}}}};
     }
     function dataset(label, key, color, points, axis = 'y') {
         return {label, data: points.map(point => valid(point[key]) ? point[key] : null), yAxisID: axis,

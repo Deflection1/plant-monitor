@@ -7,9 +7,9 @@
     try { current = valid(localStorage.getItem(key)); } catch { /* Storage is optional. */ }
     const palettes = {
         glass: {
-            tick: "#89988e", grid: "rgba(255,255,255,0.05)", barRadius: 3,
+            tick: "#d5e6dd", grid: "rgba(213,230,221,0.14)", barRadius: 3,
             water: ["#68d7ba", "#71b9ee"],
-            series: {temperatureChart:"#67d391", humidityChart:"#6ebce4", vpdChart:"#e8bd6c", luxChart:"#f1dc78", uvChart:"#c59bff", soilMoisture1Chart:"#74c69d", soilMoisture2Chart:"#95d5b2"}
+            series: {temperatureChart:"#f3b78e", humidityChart:"#7bd4f5", vpdChart:"#e8bd6c", luxChart:"#f1dc78", uvChart:"#c59bff", soilMoisture1Chart:"#74c69d", soilMoisture2Chart:"#95d5b2"}
         },
         botanical: {
             tick: "#626e60", grid: "#e3e5d9", barRadius: 4,
@@ -106,4 +106,3 @@
         }
     });
 })();
-
