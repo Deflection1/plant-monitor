@@ -811,6 +811,19 @@ Herstellerunterlagen:
 | Galerie | 12 Bilder pro Abruf, gecachte JPEG-Vorschaubilder mit maximal 320 Pixeln |
 | Zeitraffer-Wiedergabe | Vorschauen mit maximal 960 Pixeln, nächstes Bild erst nach dem Laden; bis zu 1000 neueste Fotos |
 
+Nach einer manuellen Aufnahme öffnet sich das gespeicherte Foto direkt in
+der Großansicht. Eine offene Galerie wird aktualisiert. Während der Aufnahme
+in voller Auflösung pausiert das Livebild kurz und wird danach neu verbunden,
+auch wenn die Aufnahme fehlschlägt. Bei einem Streamfehler versucht der Browser
+nach drei Sekunden erneut zu verbinden.
+
+Der Stream verwendet XBGR8888 als JPEG-Eingabeformat und überträgt die Länge
+jedes Einzelbilds. `X-Accel-Buffering: no` verhindert Nginx-Pufferung des Streams.
+Falls vom Kamerastack unterstützt, wird für Stream und Foto die
+Flimmerunterdrückung für 50-Hz-Netzbeleuchtung aktiviert (10000 µs Lichtperiode).
+Sie behebt nicht jede LED-/PWM-bedingte Streifenbildung. Farbige Bildfehler
+müssen nach dem Update am realen Aufbau geprüft werden.
+
 Die Originalfotos bleiben unverändert. Beim Anklicken wird das Original in einer Großansicht auf derselben Seite geladen; „Schließen“ oder Escape kehrt zur Galerie zurück. Verkleinerte Bilder werden bei Bedarf einmalig erzeugt und unter `photos/.cache/` gespeichert. Die Wiedergabe stoppt beim Schließen des Archivs, Seitenwechsel oder Wechsel in den Hintergrund.
 
 ## Daten und API
@@ -908,6 +921,8 @@ node tests/test_layout_choice.cjs
 node tests/test_dashboard.cjs
 node tests/test_uv_ui.cjs
 node tests/test_lamp_ui.cjs
+node tests/test_photo_gallery.cjs
+node tests/test_camera_ui.cjs
 node tests/test_watering_ui.cjs
 ```
 
@@ -1013,4 +1028,3 @@ Verbindungsklemmen und weiteres Montagematerial werden bei Bedarf lokal beschaff
 ## Lizenz
 
 Noch nicht festgelegt. Eine Lizenzdatei wurde bisher nicht ergänzt.
-

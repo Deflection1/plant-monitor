@@ -1372,7 +1372,12 @@ function setupLampControl() {
 // KAMERA
 // =====================================================
 
+let cameraCapturePending = false;
+let cameraStreamRetryTimer = null;
+
 function showCameraStream() {
+    clearTimeout(cameraStreamRetryTimer);
+    cameraStreamRetryTimer = null;
 
     const image =
         $("cameraImage");
@@ -1475,9 +1480,15 @@ async function loadCameraStatus() {
 
 
 async function capturePhoto() {
+    if (cameraCapturePending) return;
+    cameraCapturePending = true;
+    clearTimeout(cameraStreamRetryTimer);
+    cameraStreamRetryTimer = null;
 
     const button =
         $("captureButton");
+    const buttonMarkup = button.innerHTML;
+    let streamResumed = false;
 
     button.disabled =
         true;
@@ -1486,7 +1497,13 @@ async function capturePhoto() {
         "⏳ Speichern …";
 
     $("cameraMeta").textContent =
-        "Aktuellen Frame speichern …";
+        "Foto wird aufgenommen …";
+
+    // Close the long-lived MJPEG request during the full-resolution mode switch.
+    $("cameraImage").removeAttribute("src");
+    $("cameraImage").hidden = true;
+    $("cameraEmpty").hidden = false;
+    $("cameraMessage").textContent = "Fotoaufnahme · Livebild pausiert kurz …";
 
     try {
 
@@ -1507,6 +1524,15 @@ async function capturePhoto() {
 
         const data =
             await response.json();
+
+        showCameraStream();
+        streamResumed = true;
+        openPhotoViewer({
+            captured_at: data.captured_at,
+            url: "/api/camera/photos/" + encodeURIComponent(data.filename)
+        });
+        if (!$("photoHistoryPanel").hidden) await loadPhotoHistory();
+        await loadTimelapseStatus();
 
         $("cameraMeta").textContent =
             "LIVE · Foto gespeichert "
@@ -1533,17 +1559,23 @@ async function capturePhoto() {
             "Aufnahme fehlgeschlagen";
 
     } finally {
+        cameraCapturePending = false;
+        if (!streamResumed) showCameraStream();
 
         button.disabled =
             false;
 
-        button.textContent =
-            "📷 Foto aufnehmen";
+        button.innerHTML = buttonMarkup;
     }
 }
 
 
 function setupCamera() {
+    $("cameraImage").addEventListener("error", () => {
+        if (cameraCapturePending || cameraStreamRetryTimer !== null) return;
+        $("cameraMeta").textContent = "Livebild unterbrochen · Verbindung wird erneuert …";
+        cameraStreamRetryTimer = setTimeout(showCameraStream, 3000);
+    });
 
     $("captureButton")
         .addEventListener(
@@ -2117,6 +2149,3 @@ function setupIrrigation() {
     retry.addEventListener("click", load);
     load();
 }
-
-
-

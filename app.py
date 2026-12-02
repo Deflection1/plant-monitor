@@ -86,6 +86,7 @@ CONFIG_LOCK = threading.RLock()
 CAMERA_STREAM_SIZE = (1280, 720)
 CAMERA_PHOTO_SIZE = (3280, 2464)
 CAMERA_STREAM_FPS = 15
+CAMERA_FLICKER_PERIOD_US = 10000  # 100-Hz light ripple on 50-Hz mains.
 CAMERA_LOCK = threading.Lock()
 
 PHOTO_DIR.mkdir(
@@ -466,12 +467,27 @@ CAMERA_OUTPUT = StreamingOutput()
 CAMERA_LOCK = threading.Lock()
 
 
+def apply_camera_flicker_control(camera):
+    """Use mains flicker avoidance only when the installed camera stack supports it."""
+    available = camera.camera_controls
+    if not {"AeFlickerMode", "AeFlickerPeriod"}.issubset(available):
+        return
+    try:
+        from libcamera import controls
+        camera.set_controls({
+            "AeFlickerMode": controls.AeFlickerModeEnum.FlickerManual,
+            "AeFlickerPeriod": CAMERA_FLICKER_PERIOD_US,
+        })
+    except (ImportError, AttributeError, RuntimeError, ValueError) as error:
+        print("Kamera-Flimmerunterdrückung nicht verfügbar:", error)
+
+
 def start_camera_stream(camera):
 
     config = camera.create_video_configuration(
         main={
             "size": CAMERA_STREAM_SIZE,
-            "format": "RGB888"
+            "format": "XBGR8888"
         },
         controls={
             "FrameRate": CAMERA_STREAM_FPS
@@ -479,6 +495,7 @@ def start_camera_stream(camera):
     )
 
     camera.configure(config)
+    apply_camera_flicker_control(camera)
 
     camera.start_recording(
         JpegEncoder(q=85),
@@ -546,13 +563,13 @@ def mjpeg_stream():
         if frame is None:
             continue
 
-        yield (
-            b"--frame\r\n"
-            b"Content-Type: image/jpeg\r\n"
-            b"Cache-Control: no-cache\r\n\r\n"
-            + frame
-            + b"\r\n"
-        )
+        headers = (
+            "--frame\r\n"
+            "Content-Type: image/jpeg\r\n"
+            f"Content-Length: {len(frame)}\r\n"
+            "Cache-Control: no-cache\r\n\r\n"
+        ).encode("ascii")
+        yield headers + frame + b"\r\n"
 
 
 def capture_photo():
@@ -590,6 +607,7 @@ def capture_photo():
             )
 
             CAMERA.configure(still_config)
+            apply_camera_flicker_control(CAMERA)
             CAMERA.start()
 
             # AE/AWB nach dem Moduswechsel kurz stabilisieren.
@@ -1218,6 +1236,7 @@ def camera_stream():
             " boundary=frame"
         ),
         headers={
+            "X-Accel-Buffering": "no",
             "Cache-Control":
                 "no-store, no-cache, must-revalidate"
         }
@@ -1498,7 +1517,3 @@ def soil_status():
             }
         ]
     }
-
-
-
-
