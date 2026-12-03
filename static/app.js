@@ -688,8 +688,14 @@ async function loadHistory() {
             await response.json();
 
 
-        const points =
+        const allPoints =
             result.points || [];
+
+        // Display every second sample, counting back from the newest.
+        // Keep original measurements and timestamps unchanged.
+        const points = allPoints.filter(
+            (_, index) => (allPoints.length - 1 - index) % 2 === 0
+        );
 
 
         const labels =
