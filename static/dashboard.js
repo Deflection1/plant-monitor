@@ -11,12 +11,8 @@
         const scales = {x: {ticks: {color: palette.tick, font: {size: 13}, padding: 8, maxTicksLimit: 7, maxRotation: 0}, grid: {display: false, color: palette.grid}}, y: axis(lightOnly ? 'Lux (lx)' : 'Temperatur (°C)')};
         if (!lightOnly) scales.yHumidity = {...axis('Feuchtigkeit (%)'), position: 'right', min: 0, max: 100, grid: {drawOnChartArea: false}};
         return {responsive: true, maintainAspectRatio: false, animation: false, interaction: {mode: 'index', intersect: false}, scales,
-            plugins: {legend: {display: !lightOnly, position: 'bottom', labels: {color: palette.tick, font: {size: 13}, boxWidth: 18}},
-                tooltip: {padding: 12, titleFont: {size: 14}, bodyFont: {size: 14}, callbacks: {label: context => context.dataset.label + ': ' + text(context.parsed.y, 2)}}}};
-    }
-    function dataset(label, key, color, points, axis = 'y') {
-        return {label, data: points.map(point => valid(point[key]) ? point[key] : null), yAxisID: axis,
-            borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: 0, pointHitRadius: 10, tension: .2, spanGaps: false};
+            plugins: {legend: {display: !lightOnly, position: 'bottom', labels: {color: palette.tick, font: {size: 13}, boxWidth: 18, filter: (item, data) => !data.datasets[item.datasetIndex].historyBand}},
+                tooltip: {padding: 12, titleFont: {size: 14}, bodyFont: {size: 14}, filter: item => !item.dataset.historyBand, callbacks: {label: context => window.plantHistory.tooltip(context, lightOnly ? 'lx' : context.dataset.yAxisID === 'yHumidity' ? '%' : '°C')}}}};
     }
     function update(chart, id, data, palette, lightOnly) {
         if (!chart) return new Chart(el(id), {type: 'line', data, options: options(palette, lightOnly)});
@@ -25,13 +21,21 @@
         return chart;
     }
     window.addEventListener('plant:history', event => {
-        const {points, labels, range} = event.detail;
+        const {points, labels, range, resolution} = event.detail;
         const palette = window.plantTheme.palette();
-        climate = update(climate, 'overviewClimateChart', {labels, datasets: [
-            dataset('Temperatur (°C)', 'temperature', palette.series.temperatureChart, points),
-            {...dataset('Feuchtigkeit (%)', 'humidity', palette.series.humidityChart, points, 'yHumidity'), borderDash: [5, 4]}
-        ]}, palette, false);
-        light = update(light, 'overviewLuxChart', {labels, datasets: [dataset('Licht (lx)', 'lux', palette.series.luxChart, points)]}, palette, true);
+        const trend = resolution === 'trend';
+        const temperature = window.plantHistory.datasets({points, key: 'temperature', series: 'temperatureChart',
+            color: palette.series.temperatureChart, label: 'Temperatur (°C)', trend});
+        const humidity = window.plantHistory.datasets({points, key: 'humidity', series: 'humidityChart',
+            color: palette.series.humidityChart, label: 'Feuchtigkeit (%)', axis: 'yHumidity', trend});
+        humidity[0].borderDash = [5, 4];
+        const climateDatasets = [temperature[0], humidity[0], ...temperature.slice(1), ...humidity.slice(1)];
+        climateDatasets.forEach((dataset, index) => {
+            if (dataset.historyBand && dataset.fill) dataset.fill = {target: index - 1};
+        });
+        climate = update(climate, 'overviewClimateChart', {labels, datasets: climateDatasets}, palette, false);
+        light = update(light, 'overviewLuxChart', {labels, datasets: window.plantHistory.datasets({points,
+            key: 'lux', series: 'luxChart', color: palette.series.luxChart, label: 'Licht (lx)', trend})}, palette, true);
         hasHistory = points.length > 0;
         el('dashboardHistoryState').textContent = hasHistory ? ranges[range] + ' · Temperatur und relative Feuchtigkeit' : 'Für diesen Zeitraum sind noch keine Messwerte vorhanden.';
     });

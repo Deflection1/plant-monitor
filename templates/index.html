@@ -27,10 +27,10 @@
 <meta name="theme-color" content="#102c2b">
 <link rel="stylesheet" id="sidebarLayoutStylesheet" href="/static/dashboard-layout.css?v=1">
 <link rel="stylesheet" href="/static/layout-choice.css?v=1">
-<script src="/static/theme.js?v=chart-readability-1"></script>
+<script src="/static/theme.js?v=history-trend-1"></script>
 <script src="/static/layout-choice.js?v=1"></script>
 <link rel="stylesheet" href="/static/photo-gallery.css?v=1">
-<link rel="stylesheet" href="/static/chart-readability.css?v=1">
+<link rel="stylesheet" href="/static/chart-readability.css?v=history-trend-1">
 <link rel="stylesheet" href="/static/irrigation-ui.css?v=names-2">
 </head>
 
@@ -116,6 +116,13 @@
       <button type="button" class="range" data-range="1y" aria-pressed="false">1 Jahr</button>
     </div></div>
     <p id="dashboardHistoryState" class="dashboard-note" role="status">Verlauf wird geladen …</p>
+<div class="history-display-controls">
+  <div class="history-display-buttons" role="group" aria-label="Verlaufsdarstellung">
+    <button type="button" class="history-resolution active" data-history-resolution="trend" aria-pressed="true">Trend</button>
+    <button type="button" class="history-resolution" data-history-resolution="detail" aria-pressed="false">Details</button>
+  </div>
+  <p class="history-display-note" data-history-note aria-live="polite">Trend · Mittelwerte mit Min-/Max-Band</p>
+</div>
     <div class="dashboard-chart"><canvas id="overviewClimateChart" role="img" aria-label="Temperatur in Grad Celsius und relative Luftfeuchtigkeit in Prozent über die Zeit"></canvas></div>
     <a class="dashboard-detail-link" href="#klimaverlauf">Alle Messverläufe ansehen →</a>
   </article>
@@ -430,6 +437,13 @@
         </div>
 
 
+<div class="history-display-controls">
+  <div class="history-display-buttons" role="group" aria-label="Verlaufsdarstellung">
+    <button type="button" class="history-resolution active" data-history-resolution="trend" aria-pressed="true">Trend</button>
+    <button type="button" class="history-resolution" data-history-resolution="detail" aria-pressed="false">Details</button>
+  </div>
+  <p class="history-display-note" data-history-note aria-live="polite">Trend · Mittelwerte mit Min-/Max-Band</p>
+</div>
         <div class="history-charts">
 
 
@@ -1667,8 +1681,9 @@
 </dialog>
 <script src="/static/chart.umd.min.js?v=1"></script>
 
-<script src="/static/dashboard.js?v=chart-readability-1"></script>
-<script src="/static/app.js?v=chart-readability-1"></script>
+<script src="/static/history-chart.js?v=1"></script>
+<script src="/static/dashboard.js?v=history-trend-1"></script>
+<script src="/static/app.js?v=history-trend-1"></script>
 <script src="/static/watering-chart.js?v=1"></script>
 <script src="/static/history-animation.js?v=watering-chart-1"></script>
 

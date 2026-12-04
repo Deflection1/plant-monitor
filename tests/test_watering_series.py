@@ -62,10 +62,11 @@ class WateringSeriesTests(unittest.TestCase):
         node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "history")
         node.decorator_list = []
         ns = {"Query": lambda **kw: kw["default"], "get_history": Mock(return_value=[{"timestamp": 1}]),
-              "get_watering_series": Mock(return_value={"points": [], "estimated": True})}
+              "get_watering_series": Mock(return_value={"points": [], "estimated": True}),
+              "get_history_bucket_seconds": database.get_history_bucket_seconds}
         exec(compile(ast.Module(body=[node], type_ignores=[]), "app.py", "exec"), ns)
         result = ns["history"]("7d")
-        ns["get_history"].assert_called_once_with("7d")
+        ns["get_history"].assert_called_once_with("7d", resolution="detail")
         ns["get_watering_series"].assert_called_once_with("7d")
         self.assertEqual(result["range"], "7d")
         self.assertIn("watering", result)

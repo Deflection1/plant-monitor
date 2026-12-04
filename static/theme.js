@@ -51,8 +51,13 @@
             }
             if (chart.options.plugins?.legend?.labels) chart.options.plugins.legend.labels.color = palette.tick;
             chart.data.datasets.forEach((dataset, i) => {
-                const color = id === "overviewClimateChart" ? [palette.series.temperatureChart, palette.series.humidityChart][i] : id === "overviewLuxChart" ? palette.series.luxChart : palette.series[id];
+                const color = dataset.historySeries ? palette.series[dataset.historySeries] : id === "overviewClimateChart" ? [palette.series.temperatureChart, palette.series.humidityChart][i] : id === "overviewLuxChart" ? palette.series.luxChart : palette.series[id];
                 const water = id === "ovWaterChart" || id === "wateringHistoryChart";
+                if (dataset.historyBand) {
+                    dataset.backgroundColor = color + '18';
+                    dataset.borderColor = 'transparent';
+                    return;
+                }
                 dataset.backgroundColor = water ? palette.water[i] : color;
                 if (water) dataset.borderRadius = palette.barRadius;
                 else dataset.borderColor = color;

@@ -56,6 +56,7 @@ from database import (
     init_db,
     insert_measurement,
     get_history,
+    get_history_bucket_seconds,
     get_light_today,
     get_watering_history,
     get_watering_series,
@@ -974,20 +975,16 @@ def current():
     "/api/history"
 )
 def history(
-    range_name: str = Query(
-        default="24h",
-        alias="range"
-    )
+    range_name: str = Query(default="24h", alias="range"),
+    resolution: str = "detail"
 ):
-
+    if resolution not in ("detail", "trend"):
+        raise HTTPException(status_code=422, detail="Auflösung muss trend oder detail sein.")
     return {
-        "range":
-            range_name,
-
-        "points":
-            get_history(
-                range_name
-            ),
+        "range": range_name,
+        "resolution": resolution,
+        "bucket_seconds": get_history_bucket_seconds(range_name, resolution),
+        "points": get_history(range_name, resolution=resolution),
         "watering": get_watering_series(range_name)
     }
 

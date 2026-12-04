@@ -849,12 +849,27 @@ Vor manuellen Änderungen `data/` und `photos/` sichern.
 Fehlende Messwerte werden als `NULL` gespeichert.
 PPFD und DLI werden aus Lux berechnet und nicht als eigene Messspalten gespeichert.
 
-| History-Zeitraum | Aggregation |
-|---|---|
-| `24h` | 1 Minute |
-| `7d` | 10 Minuten |
-| `30d` | 1 Stunde |
-| `1y` | 1 Tag |
+| History-Zeitraum | Trend (Standard im Dashboard) | Details |
+|---|---|---|
+| `24h` | 10 Minuten, ca. 144 Punkte | 1 Minute |
+| `7d` | 1 Stunde, ca. 168 Punkte | 10 Minuten |
+| `30d` | 3 Stunden, ca. 240 Punkte | 1 Stunde |
+| `1y` | 2 Tage, ca. 183 Punkte | 1 Tag |
+
+**Trend** zeigt Mittelwerte als dünne Linie und die tatsächlichen Minima/Maxima
+je Zeitabschnitt als dezentes Band. Beim Antippen stehen Mittelwert, Minimum
+und Maximum im Tooltip. **Details** zeigt die bisherige feinere Auflösung.
+Die Auswahl gilt gemeinsam für Übersicht und vollständige Verläufe.
+Leere Trend-Zeitabschnitte bleiben als Lücken sichtbar. Die gespeicherten
+Messungen werden weder ausgedünnt noch verändert; die Zusammenfassung
+entsteht erst bei der Abfrage. Bewässerungsmengen behalten ihre eigene
+Auflösung und werden nicht mit den Klima-Mittelwerten verrechnet.
+
+Die API akzeptiert `resolution=trend` oder `resolution=detail` und liefert
+`resolution` und `bucket_seconds` zurück. Ohne Parameter gilt weiterhin
+`detail`. Trend-Punkte enthalten zusätzlich `<messwert>_min`,
+`<messwert>_max` und `sample_count`.
+
 
 ### Endpunkte
 
@@ -923,6 +938,7 @@ node tests/test_uv_ui.cjs
 node tests/test_lamp_ui.cjs
 node tests/test_photo_gallery.cjs
 node tests/test_camera_ui.cjs
+node tests/test_history_chart.cjs
 node tests/test_watering_ui.cjs
 ```
 

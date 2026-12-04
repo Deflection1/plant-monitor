@@ -208,139 +208,58 @@ def insert_measurement(data):
         db.commit()
 
 
-def get_history(
-    range_name="24h"
-):
+# Trend buckets are independent of watering-event and detail aggregation.
+HISTORY_TREND_BUCKETS = {"24h": 600, "7d": 3600, "30d": 10800, "1y": 172800}
+HISTORY_FIELDS = {"temperature": 2, "humidity": 2, "vpd": 3, "lux": 1,
+                  "uv_mw_cm2": 6, "soil_moisture_1": 1, "soil_moisture_2": 1}
 
-    if range_name not in RANGES:
-        range_name = "24h"
 
-    seconds, bucket_size = (
-        RANGES[range_name]
-    )
+def get_history_bucket_seconds(range_name="24h", resolution="detail"):
+    if resolution not in ("detail", "trend"):
+        raise ValueError("Unbekannte Verlaufsauflösung")
+    range_name = range_name if range_name in RANGES else "24h"
+    return HISTORY_TREND_BUCKETS[range_name] if resolution == "trend" else RANGES[range_name][1]
 
-    cutoff = (
-        int(time.time())
-        - seconds
-    )
 
+def get_history(range_name="24h", resolution="detail"):
+    range_name = range_name if range_name in RANGES else "24h"
+    bucket = get_history_bucket_seconds(range_name, resolution)
+    now = int(time.time())
+    cutoff = now - RANGES[range_name][0]
+    aggregates = [f"AVG({field}) AS {field}" for field in HISTORY_FIELDS]
+    if resolution == "trend":
+        # These are extrema of the stored measurements, not extrema of averages.
+        aggregates += [f"{function}({field}) AS {field}_{function.lower()}"
+                       for field in HISTORY_FIELDS for function in ("MIN", "MAX")]
+        aggregates.append("COUNT(*) AS sample_count")
     with get_connection() as db:
-
-        rows = db.execute("""
-            SELECT
-
-                CAST(
-                    timestamp / ?
-                    AS INTEGER
-                ) * ? AS timestamp,
-
-                AVG(temperature)
-                    AS temperature,
-
-                AVG(humidity)
-                    AS humidity,
-
-                AVG(vpd)
-                    AS vpd,
-
-                AVG(lux)
-                    AS lux,
-
-                AVG(uv_mw_cm2)
-                    AS uv_mw_cm2,
-
-                AVG(soil_moisture_1)
-                    AS soil_moisture_1,
-
-                AVG(soil_moisture_2)
-                    AS soil_moisture_2
-
-            FROM measurements
-
-            WHERE timestamp >= ?
-
-            GROUP BY
-                CAST(
-                    timestamp / ?
-                    AS INTEGER
-                )
-
+        rows = db.execute(f"""
+            SELECT CAST(timestamp / ? AS INTEGER) * ? AS timestamp,
+                   {', '.join(aggregates)}
+            FROM measurements WHERE timestamp >= ? AND timestamp <= ?
+            GROUP BY CAST(timestamp / ? AS INTEGER)
             ORDER BY timestamp ASC
-        """, (
-            bucket_size,
-            bucket_size,
-            cutoff,
-            bucket_size
-        )).fetchall()
-
-
-    return [
-        {
-            "timestamp":
-                row["timestamp"],
-
-            "temperature":
-                round(
-                    row["temperature"],
-                    2
-                )
-                if row["temperature"]
-                is not None
-                else None,
-
-            "humidity":
-                round(
-                    row["humidity"],
-                    2
-                )
-                if row["humidity"]
-                is not None
-                else None,
-
-            "vpd":
-                round(
-                    row["vpd"],
-                    3
-                )
-                if row["vpd"]
-                is not None
-                else None,
-
-            "lux":
-                round(
-                    row["lux"],
-                    1
-                )
-                if row["lux"]
-                is not None
-                else None,
-
-            "uv_mw_cm2": (
-                round(row["uv_mw_cm2"], 6)
-                if row["uv_mw_cm2"] is not None else None
-            ),
-
-            "soil_moisture_1":
-                round(
-                    row["soil_moisture_1"],
-                    1
-                )
-                if row["soil_moisture_1"]
-                is not None
-                else None,
-
-            "soil_moisture_2":
-                round(
-                    row["soil_moisture_2"],
-                    1
-                )
-                if row["soil_moisture_2"]
-                is not None
-                else None
-        }
-
-        for row in rows
-    ]
+        """, (bucket, bucket, cutoff, now, bucket)).fetchall()
+    points = []
+    for row in rows:
+        point = {"timestamp": row["timestamp"]}
+        for field, digits in HISTORY_FIELDS.items():
+            point[field] = round(row[field], digits) if row[field] is not None else None
+            if resolution == "trend":
+                for suffix in ("min", "max"):
+                    key = f"{field}_{suffix}"
+                    point[key] = round(row[key], digits) if row[key] is not None else None
+        if resolution == "trend":
+            point["sample_count"] = row["sample_count"]
+        points.append(point)
+    if resolution != "trend" or not points:
+        return points
+    # Empty intervals must remain visible as gaps, never joined by interpolation.
+    by_time = {point["timestamp"]: point for point in points}
+    nulls = {key: None for field in HISTORY_FIELDS
+             for key in (field, field + "_min", field + "_max")}
+    return [by_time.get(stamp, {"timestamp": stamp, "sample_count": 0, **nulls})
+            for stamp in range(points[0]["timestamp"], points[-1]["timestamp"] + bucket, bucket)]
 
 
 # =====================================================
@@ -668,4 +587,3 @@ def get_watering_history(now=None):
             "trigger": last["trigger"]
         }
     }
-

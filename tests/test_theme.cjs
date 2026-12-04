@@ -8,6 +8,7 @@ function boot(saved,blocked=false){
  const images=['growth','flower'].map(profile=>({src:'/static/profile-'+profile+'.svg?v=2',getAttribute(){return this.src},setAttribute(k,v){this.src=v}}));
  const chart={options:{scales:{x:{ticks:{},grid:{}},y:{ticks:{},grid:{}}}},data:{datasets:[{data:[5,9],backgroundColor:''}]},update(){this.updated=true},resize(){this.resized=true}};
  const climate=JSON.parse(JSON.stringify(chart));climate.data.datasets.push({data:[60,70]});climate.options.scales.yHumidity={ticks:{},grid:{},title:{}};climate.options.plugins={legend:{labels:{}}};climate.update=()=>{};climate.resize=()=>{};
+ climate.data.datasets.push({historyBand:true,historySeries:'humidityChart',data:[50,70]});
  const light=JSON.parse(JSON.stringify(chart));light.update=()=>{};light.resize=()=>{};
  const document={documentElement:{dataset:{}},querySelectorAll(selector){return selector==='[data-theme-stylesheet]'?links:images},querySelector(){return meta},getElementById(id){return id==='themeSelect'?select:note},addEventListener(name,fn){listeners[name]=fn}};
  const window={Chart:{getChart:id=>({temperatureChart:chart,overviewClimateChart:climate,overviewLuxChart:light})[id]},dispatchEvent(){},addEventListener(name,fn){windowListeners[name]=fn}};
@@ -33,6 +34,8 @@ for(const theme of ['glass','botanical','windows-2000','windows-xp','osrs']) {
  assert.equal(a.climate.data.datasets[0].borderColor,p.series.temperatureChart);
  assert.equal(a.climate.data.datasets[1].borderColor,p.series.humidityChart);
  assert.equal(a.light.data.datasets[0].borderColor,p.series.luxChart);
+ assert.equal(a.climate.data.datasets[2].backgroundColor,p.series.humidityChart+'18');
+ assert.equal(a.climate.data.datasets[2].borderColor,'transparent');
  assert.equal(a.climate.options.scales.yHumidity.ticks.color,p.tick);
  assert.equal(a.climate.options.scales.yHumidity.title.color,p.tick);
  assert.equal(a.climate.options.plugins.legend.labels.color,p.tick);

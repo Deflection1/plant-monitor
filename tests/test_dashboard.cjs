@@ -14,6 +14,7 @@ class Chart {
 }
 const window = {plantTheme:{palette:()=>palette},addEventListener:(name,fn)=>handlers[name]=fn,dispatchEvent() {}};
 const document = {getElementById:element,querySelectorAll:()=>[]};
+vm.runInNewContext(source('history-chart.js'),{window});
 vm.runInNewContext(source('dashboard.js'),{document,window,Chart});
 const emit = (name,detail) => handlers[name]({detail});
 emit('plant:history', {range:'24h', labels:['a','b','c'],points:[{temperature:22,humidity:60,lux:0},{temperature:null,humidity:null,lux:null},{temperature:24,humidity:0,lux:123}]});
@@ -68,7 +69,7 @@ toggle.click();handlers.hashchange();assert.equal(toggle.attrs['aria-expanded'],
     const extract = name => {const start=app.indexOf('function '+name+'(');const end=app.indexOf('// =====================================================',start);return app.slice(start,end);};
     const requests=[],events=[];
     const chart = () => ({data:{datasets:[{}]},update(){}});
-    const context = {historyRange:'24h',window:{dispatchEvent:e=>events.push(e)},console,
+    const context = {historyRange:'24h',historyResolution:'trend',document:{querySelectorAll:()=>[]},window:{dispatchEvent:e=>events.push(e),plantTheme:{palette:()=>palette},plantHistory:window.plantHistory},console,
         fetch:url=>new Promise(resolve=>requests.push({url,resolve})),formatTime:value=>value,
         CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail;}},Event:class{constructor(type){this.type=type;}}};
     for (const name of ['temperature','humidity','vpd','lux','soilMoisture1','soilMoisture2','uv']) context[name+'Chart']=chart();
@@ -77,9 +78,20 @@ toggle.click();handlers.hashchange();assert.equal(toggle.attrs['aria-expanded'],
     requests[1].resolve({ok:true,json:async()=>({points:[{timestamp:'new',temperature:25}]})});await fresh;
     requests[0].resolve({ok:true,json:async()=>({points:[{timestamp:'old',temperature:10}]})});await old;
     assert.deepEqual(Array.from(context.temperatureChart.data.labels),['new']);assert.equal(events.length,1);assert.equal(events[0].detail.range,'7d');
+    // Changing only display resolution must also reject the previous response.
+    const oldMode=context.loadHistory();context.historyResolution='detail';const newMode=context.loadHistory();
+    requests[3].resolve({ok:true,json:async()=>({points:[{timestamp:'detail',temperature:26}]})});await newMode;
+    requests[2].resolve({ok:true,json:async()=>({points:[{timestamp:'trend',temperature:18}]})});await oldMode;
+    assert.deepEqual(Array.from(context.temperatureChart.data.labels),['detail']);
+    assert.equal(context.temperatureChart.data.datasets.length,1);
     const buttons=['24h','7d','24h','7d'].map(range=>({dataset:{range},classList:{toggle(k,on){this.active=on;}},setAttribute(k,v){this[k]=v;},addEventListener(k,fn){this.click=fn;}}));
     context.document={querySelectorAll:()=>buttons};context.loadHistory=()=>{};
     vm.runInContext(extract('setupRangeButtons'),context);context.setupRangeButtons();buttons[1].click();
     assert.deepEqual(buttons.map(b=>b.classList.active),[false,true,false,true]);assert.equal(buttons[3]['aria-pressed'],'true');
+    const modes=['trend','detail','trend','detail'].map(mode=>({dataset:{historyResolution:mode},classList:{toggle(k,on){this.active=on;}},setAttribute(k,v){this[k]=v;},addEventListener(k,fn){this.click=fn;}}));
+    context.document={querySelectorAll:()=>modes};context.historyResolution='trend';
+    vm.runInContext(extract('setupHistoryResolutionButtons'),context);context.setupHistoryResolutionButtons();modes[1].click();
+    assert.deepEqual(modes.map(b=>b.classList.active),[false,true,false,true]);
+    assert.equal(modes[3]['aria-pressed'],'true');
     console.log('PASS: summary charts, separate units, missing/zero values, errors, navigation, deep links, stale responses and synchronized range controls');
 })().catch(error=>{console.error(error);process.exitCode=1;});

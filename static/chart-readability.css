@@ -1,4 +1,19 @@
 /* Shared sizing and contrast for the detailed history in every design. */
+.history-display-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .65rem 1rem;
+    margin: .5rem 0 1rem;
+}
+.history-display-buttons { display: flex; gap: .4rem; }
+.history-display-buttons button { font-size: .85rem; padding: .45rem .8rem; }
+.history-display-buttons button[aria-pressed="true"] {
+    outline: 2px solid currentColor;
+    outline-offset: -3px;
+    font-weight: 700;
+}
+.history-display-note { margin: 0; color: var(--text, #edf6f0); font-size: .85rem; }
 .chart-box .chart-title {
     height: auto;
     min-height: 1.4em;

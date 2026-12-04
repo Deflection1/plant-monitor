@@ -3,6 +3,7 @@ const $ = (id) =>
 
 
 let historyRange = "24h";
+let historyResolution = "trend";
 
 
 let temperatureChart;
@@ -433,27 +434,15 @@ function chartOptions(
 
 
             tooltip: {
+                filter: item => !item.dataset.historyBand,
                 padding: 12,
                 titleFont: {size: 14, weight: "600"},
                 bodyFont: {size: 14},
 
                 callbacks: {
 
-                    label:
-                        function(
-                            context
-                        ) {
+                    label: context => window.plantHistory.tooltip(context, unit)
 
-                            return (
-                                context.parsed.y.toLocaleString("de-CH", {
-                                    maximumFractionDigits: unit === "mW/cm²" ? 4 : 2
-                                })
-
-                                + " "
-
-                                + unit
-                            );
-                        }
                 }
             }
         },
@@ -686,196 +675,54 @@ function formatTime(
 // =====================================================
 
 async function loadHistory() {
-
     const requestedRange = historyRange;
-    try {
-
-        const response =
-            await fetch(
-
-                "/api/history?range="
-                + requestedRange,
-
-                {
-                    cache:
-                        "no-store"
-                }
-            );
-
-
-        if (!response.ok) {
-
-            throw new Error(
-                "HTTP "
-                + response.status
-            );
+    const requestedResolution = historyResolution;
+    const renderKey = requestedRange + ':' + requestedResolution;
+    if (window.plantHistoryRenderedKey !== renderKey) {
+        for (const chart of [temperatureChart, humidityChart, vpdChart, luxChart, uvChart, soilMoisture1Chart, soilMoisture2Chart]) {
+            chart.data.labels = [];
+            chart.data.datasets.forEach(dataset => { dataset.data = []; });
+            chart.update('none');
         }
-
-
-        const result =
-            await response.json();
-
-
-        if (requestedRange !== historyRange) return;
-
-        const points =
-            result.points || [];
-
-
-        const labels =
-            points.map(
-                function(point) {
-
-                    return formatTime(
-                        point.timestamp
-                    );
-                }
-            );
-
-
-        temperatureChart
-            .data
-            .labels =
-                labels;
-
-
-        temperatureChart
-            .data
-            .datasets[0]
-            .data =
-                points.map(
-                    function(point) {
-
-                        return (
-                            point.temperature
-                        );
-                    }
-                );
-
-
-        humidityChart
-            .data
-            .labels =
-                labels;
-
-
-        humidityChart
-            .data
-            .datasets[0]
-            .data =
-                points.map(
-                    function(point) {
-
-                        return (
-                            point.humidity
-                        );
-                    }
-                );
-
-
-        vpdChart
-            .data
-            .labels =
-                labels;
-
-
-        vpdChart
-            .data
-            .datasets[0]
-            .data =
-                points.map(
-                    function(point) {
-
-                        return (
-                            point.vpd
-                        );
-                    }
-                );
-
-
-        luxChart
-            .data
-            .labels =
-                labels;
-
-
-        luxChart
-            .data
-            .datasets[0]
-            .data =
-                points.map(
-                    function(point) {
-
-                        return (
-                            point.lux
-                        );
-                    }
-                );
-
-
-        soilMoisture1Chart
-            .data
-            .labels =
-                labels;
-
-        soilMoisture1Chart
-            .data
-            .datasets[0]
-            .data =
-                points.map(
-                    function(point) {
-
-                        return (
-                            point.soil_moisture_1
-                        );
-                    }
-                );
-
-
-        soilMoisture2Chart
-            .data
-            .labels =
-                labels;
-
-        soilMoisture2Chart
-            .data
-            .datasets[0]
-            .data =
-                points.map(
-                    function(point) {
-
-                        return (
-                            point.soil_moisture_2
-                        );
-                    }
-                );
-
-
-        uvChart.data.labels = labels;
-        uvChart.data.datasets[0].data = points.map(point => point.uv_mw_cm2 ?? null);
-        uvChart.update();
-
-        temperatureChart.update();
-
-        humidityChart.update();
-
-        vpdChart.update();
-
-        luxChart.update();
-
-        soilMoisture1Chart.update();
-
-        soilMoisture2Chart.update();
-
-
-        window.dispatchEvent(new CustomEvent("plant:history", {detail: {range: requestedRange, points, labels, watering: result.watering}}));
+        document.querySelectorAll('[data-history-note]').forEach(note => { note.textContent = 'Verlauf wird geladen …'; });
+    }
+    try {
+        const response = await fetch('/api/history?range=' + requestedRange + '&resolution=' + requestedResolution,
+                                     {cache: 'no-store'});
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const result = await response.json();
+        if (requestedRange !== historyRange || requestedResolution !== historyResolution) return;
+        const points = result.points || [];
+        const labels = points.map(point => formatTime(point.timestamp));
+        const palette = window.plantTheme.palette();
+        const charts = [
+            [temperatureChart, 'temperature', 'temperatureChart', 'Temperatur'],
+            [humidityChart, 'humidity', 'humidityChart', 'Luftfeuchtigkeit'],
+            [vpdChart, 'vpd', 'vpdChart', 'VPD'],
+            [luxChart, 'lux', 'luxChart', 'Licht'],
+            [uvChart, 'uv_mw_cm2', 'uvChart', 'UV-A'],
+            [soilMoisture1Chart, 'soil_moisture_1', 'soilMoisture1Chart', 'Topf 1'],
+            [soilMoisture2Chart, 'soil_moisture_2', 'soilMoisture2Chart', 'Topf 2']
+        ];
+        for (const [chart, key, series, label] of charts) {
+            chart.data.labels = labels;
+            chart.data.datasets = window.plantHistory.datasets({points, key, series, label,
+                color: palette.series[series], trend: requestedResolution === 'trend'});
+            chart.update('none');
+        }
+        const description = window.plantHistory.description(requestedResolution, result.bucket_seconds || 60);
+        document.querySelectorAll('[data-history-note]').forEach(note => { note.textContent = description; });
+        window.plantHistoryRenderedKey = renderKey;
+        window.dispatchEvent(new CustomEvent('plant:history', {detail: {
+            range: requestedRange, resolution: requestedResolution,
+            bucket_seconds: result.bucket_seconds, points, labels, watering: result.watering
+        }}));
     } catch (error) {
-        if (requestedRange === historyRange) window.dispatchEvent(new Event("plant:history-error"));
-
-        console.error(
-            "History API error:",
-            error
-        );
+        if (requestedRange === historyRange && requestedResolution === historyResolution) {
+            document.querySelectorAll('[data-history-note]').forEach(note => { note.textContent = 'Verlauf konnte nicht geladen werden.'; });
+            window.dispatchEvent(new Event('plant:history-error'));
+        }
+        console.error('History API error:', error);
     }
 }
 
@@ -897,6 +744,23 @@ function setupRangeButtons() {
             item.setAttribute("aria-pressed", String(active));
         });
         window.dispatchEvent(new CustomEvent("plant:history-loading", {detail: {range}}));
+        loadHistory();
+    }));
+}
+
+
+function setupHistoryResolutionButtons() {
+    const buttons = document.querySelectorAll('[data-history-resolution]');
+    buttons.forEach(button => button.addEventListener('click', () => {
+        const resolution = button.dataset.historyResolution;
+        if (!['trend', 'detail'].includes(resolution) || resolution === historyResolution) return;
+        historyResolution = resolution;
+        buttons.forEach(item => {
+            const active = item.dataset.historyResolution === resolution;
+            item.classList.toggle('active', active);
+            item.setAttribute('aria-pressed', String(active));
+        });
+        window.dispatchEvent(new CustomEvent('plant:history-loading', {detail: {range: historyRange}}));
         loadHistory();
     }));
 }
@@ -2041,6 +1905,7 @@ document.addEventListener(
         createCharts();
 
         setupRangeButtons();
+        setupHistoryResolutionButtons();
 
         loadHistory();
 
